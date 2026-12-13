@@ -106,4 +106,59 @@ describe("BacktestSetup", () => {
       }),
     });
   });
+
+  it("개별 종목 비중이 0%이면 합계가 100%여도 백테스트를 시작할 수 없다", () => {
+    mockUsePortfolio.mockReturnValue({
+      holdings: {
+        items: [
+          { symbol: "005930", name: "삼성전자", targetWeight: 100 },
+          { symbol: "000660", name: "SK하이닉스", targetWeight: 0 },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQuery(
+      <MemoryRouter>
+        <BacktestSetup />
+      </MemoryRouter>,
+    );
+
+    const startButton = screen.getByRole("button", { name: "시뮬레이션 시작하기" });
+    expect(startButton).toBeDisabled();
+    expect(
+      screen.getByText("모든 종목의 비중은 0%보다 커야 합니다. 0% 종목의 비중을 조정해주세요."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(startButton);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("비중 합계가 99.6%처럼 정확히 100%가 아니면 백테스트를 시작할 수 없다", () => {
+    mockUsePortfolio.mockReturnValue({
+      holdings: {
+        items: [
+          { symbol: "005930", name: "삼성전자", targetWeight: 50 },
+          { symbol: "000660", name: "SK하이닉스", targetWeight: 49.6 },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQuery(
+      <MemoryRouter>
+        <BacktestSetup />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("합계 99.6%")).toBeInTheDocument();
+    const startButton = screen.getByRole("button", { name: "시뮬레이션 시작하기" });
+    expect(startButton).toBeDisabled();
+    expect(
+      screen.getByText("비중 합계를 정확히 100%에 맞춰야 백테스트를 시작할 수 있습니다."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(startButton);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
 });

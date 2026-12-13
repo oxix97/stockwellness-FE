@@ -108,7 +108,12 @@ export function canProceed(state: WizardState): boolean {
       Number.isFinite(state.totalAmount) &&
       total === 100 &&
       state.assets.length > 0 &&
-      state.assets.every((asset) => isKrwMarket(asset.marketType))
+      state.assets.every(
+        (asset) =>
+          isKrwMarket(asset.marketType) &&
+          Number.isFinite(asset.targetWeight) &&
+          asset.targetWeight > 0,
+      )
     );
   }
   return true;

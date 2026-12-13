@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { renderWithQuery } from "@/test/test-utils";
 import { makeDiversification, makeRebalancing, makeRebalancingItem, makeValuation } from "@/test/fixtures";
 import { DiversificationWidget } from "../DiversificationWidget";
@@ -108,7 +108,7 @@ describe("Portfolio widgets", () => {
       benchmarkReturn: 0.9,
       outperformance: 0.3,
       finalValue: 11200000,
-      mdd: 0.5,
+      mdd: -0.5,
       sharpeRatio: 1.1,
       sortinoRatio: 0.8,
       cagr: 1.2,
@@ -125,6 +125,78 @@ describe("Portfolio widgets", () => {
     const benchmarkLine = lines[1];
     expect(benchmarkLine).toHaveAttribute("data-data-key", "SPX");
     expect(benchmarkLine).toHaveAttribute("data-name", "S&P 500");
+  });
+
+  it("SimulationWidget는 미산출 지표를 —로 표시하고 음수 MDD는 하락 화살표로 표시한다", () => {
+    mockUsePortfolioSimulation.mockReturnValue({
+      data: {
+        portfolioInceptionDate: "2026-01-01",
+        daysElapsed: 3,
+        dailyResults: [
+          { date: "2026-01-01", portfolioReturnRate: 0, benchmarkReturnRates: { KOSPI: 0 } },
+          { date: "2026-01-02", portfolioReturnRate: 5, benchmarkReturnRates: { KOSPI: 2 } },
+          { date: "2026-01-03", portfolioReturnRate: -8.1, benchmarkReturnRates: { KOSPI: 1 } },
+        ],
+        comparisons: [{ ticker: "KOSPI", indexName: "코스피", totalReturn: 1 }],
+      },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof usePortfolioSimulation>);
+
+    mockComputeMetrics.mockReturnValue({
+      totalReturn: -8.1,
+      benchmarkReturn: 1,
+      outperformance: -9.1,
+      finalValue: null,
+      mdd: -12.5,
+      sharpeRatio: null,
+      sortinoRatio: null,
+      cagr: null,
+      beta: null,
+      recoveryPeriod: null,
+    });
+
+    const { rerender } = renderWithQuery(<SimulationWidget />);
+
+    expect(screen.getAllByText("—")).toHaveLength(5);
+    expect(screen.queryByText("null일")).not.toBeInTheDocument();
+    expect(screen.queryByText("0일")).not.toBeInTheDocument();
+    expect(screen.queryByText("0.00%")).not.toBeInTheDocument();
+
+    const mddCard = screen.getByText("최대 낙폭 (MDD)").closest("div")!;
+    expect(within(mddCard).getByText("▼ 12.50%")).toBeInTheDocument();
+    expect(within(mddCard).queryByText(/▲/)).not.toBeInTheDocument();
+
+    mockUsePortfolioSimulation.mockReturnValue({
+      data: {
+        portfolioInceptionDate: "2026-01-01",
+        daysElapsed: 3,
+        dailyResults: [
+          { date: "2026-01-01", portfolioReturnRate: 0, benchmarkReturnRates: { KOSPI: 0 } },
+          { date: "2026-01-02", portfolioReturnRate: 5, benchmarkReturnRates: { KOSPI: 2 } },
+        ],
+        comparisons: [{ ticker: "KOSPI", indexName: "코스피", totalReturn: 2 }],
+      },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof usePortfolioSimulation>);
+    mockComputeMetrics.mockReturnValue({
+      totalReturn: 5.0,
+      benchmarkReturn: 2.0,
+      outperformance: 3.0,
+      finalValue: null,
+      mdd: 0,
+      sharpeRatio: null,
+      sortinoRatio: null,
+      cagr: null,
+      beta: null,
+      recoveryPeriod: null,
+    });
+
+    rerender(<SimulationWidget />);
+    const zeroMddCard = screen.getByText("최대 낙폭 (MDD)").closest("div")!;
+    expect(within(zeroMddCard).getByText("0.00%")).toBeInTheDocument();
+    expect(within(zeroMddCard).queryByText(/▲/)).not.toBeInTheDocument();
   });
 
   it("DiversificationWidget는 PARTIAL/UNAVAILABLE 상태에서 빈 화면 대신 사유를 안내한다", () => {

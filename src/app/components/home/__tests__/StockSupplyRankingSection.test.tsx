@@ -1,8 +1,11 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderWithQuery } from "@/test/test-utils";
-import { StockSupplyRankingSection } from "../StockSupplyRankingSection";
+import {
+  StockSupplyRankingSection,
+  formatTransactionAmount,
+} from "../StockSupplyRankingSection";
 import { useStockSupplyRanking } from "@/hooks/use-stock";
 
 vi.mock("@/hooks/use-stock", () => ({
@@ -291,5 +294,77 @@ describe("StockSupplyRankingSection", () => {
     );
 
     expect(screen.getByText("-")).toBeInTheDocument();
+  });
+
+  it("currentPrice/fluctuationRate/transactionAmount가 null 또는 비유한값이면 —로 표시하고 실제 0/0%와 구분한다", () => {
+    (useStockSupplyRanking as any).mockReturnValue({
+      data: {
+        requestedDate: null,
+        effectiveDate: "2026-04-07",
+        institutionItems: [
+          {
+            ticker: "999001",
+            stockName: "신규상장주",
+            sectorName: "반도체",
+            currentPrice: null,
+            fluctuationRate: null,
+            netBuyingQuantity: 1000,
+            netBuyingAmount: 100_000_000,
+            transactionAmount: null,
+          },
+          {
+            ticker: "999002",
+            stockName: "비유한가격주",
+            sectorName: "반도체",
+            currentPrice: Number.POSITIVE_INFINITY,
+            fluctuationRate: Number.NaN,
+            netBuyingQuantity: 500,
+            netBuyingAmount: 50_000_000,
+            transactionAmount: Number.NaN,
+          },
+        ],
+        foreignItems: [
+          {
+            ticker: "999003",
+            stockName: "실제영원보합주",
+            sectorName: "금융",
+            currentPrice: 0,
+            fluctuationRate: 0,
+            netBuyingQuantity: 0,
+            netBuyingAmount: 0,
+            transactionAmount: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderWithQuery(
+      <MemoryRouter>
+        <StockSupplyRankingSection />
+      </MemoryRouter>
+    );
+
+    const nullCard = screen.getByText("신규상장주").closest("button")!;
+    expect(within(nullCard).getAllByText("—")).toHaveLength(2);
+    expect(within(nullCard).queryByText("0원")).not.toBeInTheDocument();
+    expect(within(nullCard).queryByText("0.00%")).not.toBeInTheDocument();
+    expect(within(nullCard).queryByLabelText(/보합/)).not.toBeInTheDocument();
+
+    const nonFiniteCard = screen.getByText("비유한가격주").closest("button")!;
+    expect(within(nonFiniteCard).getAllByText("—")).toHaveLength(2);
+    expect(within(nonFiniteCard).queryByText("0원")).not.toBeInTheDocument();
+    expect(within(nonFiniteCard).queryByText("0.00%")).not.toBeInTheDocument();
+
+    const zeroCard = screen.getByText("실제영원보합주").closest("button")!;
+    expect(within(zeroCard).getAllByText("0원")).toHaveLength(2);
+    expect(within(zeroCard).getByText("0.00%")).toBeInTheDocument();
+    expect(within(zeroCard).queryByText("—")).not.toBeInTheDocument();
+
+    expect(formatTransactionAmount(null)).toBe("—");
+    expect(formatTransactionAmount(Number.NaN)).toBe("—");
+    expect(formatTransactionAmount(0)).toBe("0원");
+    expect(formatTransactionAmount(120_000_000_000)).toBe("1,200억원");
   });
 });

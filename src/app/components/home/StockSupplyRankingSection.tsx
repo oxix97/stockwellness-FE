@@ -20,9 +20,13 @@ const containerVariants = {
   },
 };
 
-function formatAmount(value: number) {
+export function formatAmount(value: number | null | undefined, missingFallback = "-") {
+  if (value == null) {
+    return "—";
+  }
+
   if (!Number.isFinite(value)) {
-    return "-";
+    return missingFallback;
   }
 
   if (value === 0) {
@@ -46,11 +50,23 @@ function formatAmount(value: number) {
   return `${Math.round(absValue).toLocaleString("ko-KR")}원`;
 }
 
+export function formatTransactionAmount(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) {
+    return "—";
+  }
+
+  return formatAmount(value, "—");
+}
+
 function formatEffectiveDate(date: string) {
   return date.replace(/-/g, ".");
 }
 
-function formatCurrentPrice(value: number) {
+export function formatCurrentPrice(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) {
+    return "—";
+  }
+
   return `${Math.round(value).toLocaleString("ko-KR")}원`;
 }
 
@@ -92,7 +108,13 @@ function RankingCard({
   onItemClick: (ticker: string) => void;
 }) {
   const tone = getHomeCardTone(direction === "BUY" ? "up" : "down");
-  const signedNetAmount = direction === "BUY" ? Math.abs(item.netBuyingAmount) : -Math.abs(item.netBuyingAmount);
+  const hasCurrentPrice = item.currentPrice != null && Number.isFinite(item.currentPrice);
+  const signedNetAmount =
+    item.netBuyingAmount == null
+      ? null
+      : direction === "BUY"
+        ? Math.abs(item.netBuyingAmount)
+        : -Math.abs(item.netBuyingAmount);
 
   return (
     <HomeCard
@@ -109,10 +131,13 @@ function RankingCard({
       }
       displayValue={
         <div className="flex items-center gap-2 tabular-nums">
-          <span className="text-foreground">{formatCurrentPrice(item.currentPrice)}</span>
+          <span className={hasCurrentPrice ? "text-foreground" : "text-muted-foreground"}>
+            {formatCurrentPrice(item.currentPrice)}
+          </span>
           <SignedValueLabel
             value={item.fluctuationRate}
             format="percent"
+            fallback="—"
             className="font-semibold"
             ariaLabelPrefix={`${item.stockName} 등락률`}
           />
@@ -121,13 +146,17 @@ function RankingCard({
       description={
         <div className="flex items-center gap-1 tabular-nums text-xs">
           <span className="text-muted-foreground">{getNetAmountLabel(direction)}</span>
-          <span
-            className={getTrendClassName(signedNetAmount)}
-            aria-label={`${item.stockName} ${getNetAmountLabel(direction)} ${signedNetAmount > 0 ? "상승" : signedNetAmount < 0 ? "하락" : "보합"}`}
-          >
-            {signedNetAmount > 0 ? "▲ " : signedNetAmount < 0 ? "▼ " : ""}
-            {formatAmount(signedNetAmount)}
-          </span>
+          {signedNetAmount == null ? (
+            <span className="text-muted-foreground">—</span>
+          ) : (
+            <span
+              className={getTrendClassName(signedNetAmount)}
+              aria-label={`${item.stockName} ${getNetAmountLabel(direction)} ${signedNetAmount > 0 ? "상승" : signedNetAmount < 0 ? "하락" : "보합"}`}
+            >
+              {signedNetAmount > 0 ? "▲ " : signedNetAmount < 0 ? "▼ " : ""}
+              {formatAmount(signedNetAmount)}
+            </span>
+          )}
         </div>
       }
       className={tone.cardClassName}

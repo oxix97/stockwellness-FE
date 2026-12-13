@@ -186,4 +186,97 @@ describe("simulated wizard hardening", () => {
       payload: { ticker: "005930", weight: 51 },
     });
   });
+
+  it("rejects 100% / 0% allocation in canProceed and allows positive weights totaling 100%", () => {
+    const secondKoreanStock = {
+      ticker: "000660",
+      name: "SK하이닉스",
+      sectorName: "전기전자",
+      marketType: "KOSPI",
+      status: "ACTIVE",
+    };
+
+    expect(
+      canProceed({
+        ...baseState,
+        step: 3,
+        assets: [
+          { ...koreanStock, targetWeight: 100 },
+          { ...secondKoreanStock, targetWeight: 0 },
+        ],
+      }),
+    ).toBe(false);
+
+    expect(
+      canProceed({
+        ...baseState,
+        step: 3,
+        assets: [
+          { ...koreanStock, targetWeight: 60 },
+          { ...secondKoreanStock, targetWeight: 40 },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it("blocks simulated portfolio submission when any selected asset has 0% weight even if total is 100%", async () => {
+    const secondKoreanStock = {
+      ticker: "000660",
+      name: "SK하이닉스",
+      sectorName: "전기전자",
+      marketType: "KOSPI",
+      status: "ACTIVE",
+    };
+    mockUseSearch.mockReturnValue({
+      keyword: "코스피",
+      setKeyword: vi.fn(),
+      autocomplete: { data: { pages: [{ content: [koreanStock, secondKoreanStock] }] }, isLoading: false },
+    });
+    mutateAsync.mockResolvedValue({ portfolioId: 42, asOfDate: "2026-08-07" });
+    const user = userEvent.setup();
+
+    renderWithQuery(<PortfolioWizard onClose={vi.fn()} />);
+
+    await user.type(screen.getByPlaceholderText("예) 은퇴 준비 포트폴리오"), "분산 포트폴리오");
+    await user.click(screen.getByRole("button", { name: "다음 →" }));
+    await screen.findByText("종목 검색");
+    await user.click(screen.getByRole("button", { name: /삼성전자.*005930.*KOSPI/ }));
+    await user.click(screen.getByRole("button", { name: /SK하이닉스.*000660.*KOSPI/ }));
+    await user.click(screen.getByRole("button", { name: "다음 →" }));
+    await screen.findByText("목표 비중 합계");
+
+    const samsungSlider = screen.getByRole("slider", { name: "삼성전자 목표 비중" });
+    const skSlider = screen.getByRole("slider", { name: "SK하이닉스 목표 비중" });
+
+    // 100% / 0% 배분: 합계는 100%이지만 0% 종목이 있어 차단되어야 한다.
+    fireEvent.keyDown(samsungSlider, { key: "End" });
+
+    expect(
+      screen.getByText("모든 선택 종목의 비중은 1% 이상이어야 합니다. 제외할 종목은 이전 단계에서 삭제해주세요."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("100% ✓")).not.toBeInTheDocument();
+
+    const submit = screen.getByRole("button", { name: "가상 포트폴리오 생성" });
+    expect(submit).toBeDisabled();
+    fireEvent.click(submit);
+    expect(mutateAsync).not.toHaveBeenCalled();
+
+    // 99% / 1%로 조정하면 모든 종목 비중이 0% 초과 & 합계 100%로 제출 가능하다.
+    fireEvent.keyDown(samsungSlider, { key: "ArrowLeft" });
+    fireEvent.keyDown(skSlider, { key: "ArrowRight" });
+
+    expect(screen.getByText("100% ✓")).toBeInTheDocument();
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+
+    expect(mutateAsync).toHaveBeenCalledWith({
+      name: "분산 포트폴리오",
+      description: "",
+      totalAmount: 10_000_000,
+      items: [
+        { symbol: "005930", targetWeight: 99 },
+        { symbol: "000660", targetWeight: 1 },
+      ],
+    });
+  });
 });

@@ -102,15 +102,21 @@ export function SimulationWidget() {
             value={metrics.mdd}
             signed
           />
-          <MetricCard label="샤프 지수" value={metrics.sharpeRatio?.toString() ?? "-"} />
-          <MetricCard label="소르티노 지수" value={metrics.sortinoRatio?.toString() ?? "-"} />
+          <MetricCard
+            label="샤프 지수"
+            value={metrics.sharpeRatio != null ? metrics.sharpeRatio.toString() : "—"}
+          />
+          <MetricCard
+            label="소르티노 지수"
+            value={metrics.sortinoRatio != null ? metrics.sortinoRatio.toString() : "—"}
+          />
           <MetricCard
             label="시장 민감도 (Beta)"
-            value={metrics.beta?.toString() ?? "-"}
+            value={metrics.beta != null ? metrics.beta.toString() : "—"}
           />
           <MetricCard
             label="최장 회복 기간"
-            value={`${metrics.recoveryPeriod}일`}
+            value={metrics.recoveryPeriod != null ? `${metrics.recoveryPeriod}일` : "—"}
           />
         </div>
       )}
@@ -202,9 +208,11 @@ function MetricCard({
   signed = false,
 }: {
   label: string;
-  value: string | number;
+  value: string | number | null | undefined;
   signed?: boolean;
 }) {
+  const displayValue = value ?? "—";
+
   return (
     <Card className="border shadow-none bg-muted/10">
       <CardContent className="p-3">
@@ -213,9 +221,17 @@ function MetricCard({
         </p>
         <div className="flex items-center gap-1">
           {signed ? (
-            <SignedValueLabel value={value} format="percent" className="text-sm font-bold" />
+            <SignedValueLabel value={value} format="percent" fallback="—" className="text-sm font-bold" />
           ) : (
-            <span className="text-sm font-bold text-foreground">{value}</span>
+            <span
+              className={
+                displayValue === "—"
+                  ? "text-sm font-bold text-muted-foreground"
+                  : "text-sm font-bold text-foreground"
+              }
+            >
+              {displayValue}
+            </span>
           )}
         </div>
       </CardContent>

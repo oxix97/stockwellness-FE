@@ -504,11 +504,11 @@ export interface StockSupplyRankingItem {
   ticker: string;
   stockName: string;
   sectorName: string | null;
-  currentPrice: number;
-  fluctuationRate: number;
+  currentPrice: number | null;
+  fluctuationRate: number | null;
   netBuyingQuantity: number;
   netBuyingAmount: number;
-  transactionAmount: number;
+  transactionAmount: number | null;
 }
 
 export interface StockSupplyRankingResponse {

@@ -35,6 +35,7 @@ const rebalancing: ReadonlyArray<{ id: RebalancingPeriod; label: string }> = [
 ];
 
 const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff8042", "#0088fe", "#00C49F", "#FFBB28", "#FF8042"];
+const WEIGHT_SUM_TOLERANCE = 0.000001;
 
 export function BacktestSetup() {
   const navigate = useNavigate();
@@ -65,8 +66,25 @@ export function BacktestSetup() {
   }, [portfolioItems]);
 
   const activeWeights = Object.keys(weights).length > 0 ? weights : initializedWeights;
-  const totalWeight = Math.round(Object.values(activeWeights).reduce((s, v) => s + v, 0) * 10) / 10;
-  const canStart = portfolioItems.length > 0 && Math.abs(totalWeight - 100) < 0.5 && amountError === null;
+  const itemWeights = portfolioItems.map((item) => activeWeights[item.symbol] ?? 0);
+  const rawTotalWeight = itemWeights.reduce((sum, value) => sum + value, 0);
+  const isTotalWeightValid =
+    Number.isFinite(rawTotalWeight) && Math.abs(rawTotalWeight - 100) <= WEIGHT_SUM_TOLERANCE;
+  const hasNonPositiveWeight = itemWeights.some((value) => !Number.isFinite(value) || value <= 0);
+  const displayTotalWeight = isTotalWeightValid ? 100 : Number(rawTotalWeight.toFixed(2));
+  const isWeightsValid = portfolioItems.length > 0 && isTotalWeightValid && !hasNonPositiveWeight;
+  const canStart = isWeightsValid && amountError === null;
+
+  const weightError =
+    portfolioItems.length === 0
+      ? "포트폴리오에 종목이 있어야 백테스트를 시작할 수 있습니다."
+      : hasNonPositiveWeight && !isTotalWeightValid
+        ? "모든 종목의 비중을 0%보다 크게 설정하고, 비중 합계를 정확히 100%에 맞춰주세요."
+        : hasNonPositiveWeight
+          ? "모든 종목의 비중은 0%보다 커야 합니다. 0% 종목의 비중을 조정해주세요."
+          : !isTotalWeightValid
+            ? "비중 합계를 정확히 100%에 맞춰야 백테스트를 시작할 수 있습니다."
+            : null;
 
   const handleWeightChange = (symbol: string, value: number) => {
     // 5% 단위로 올림/내림 처리 (value가 이미 step=5로 오지만 보장 차원)
@@ -102,6 +120,10 @@ export function BacktestSetup() {
   const handleStartBacktest = () => {
     if (!canStart) return;
 
+    const normalizedWeights = Object.fromEntries(
+      portfolioItems.map((item) => [item.symbol, activeWeights[item.symbol] ?? 0]),
+    );
+
     const routeState: BacktestRouteState = {
       strategy: selectedStrategy,
       amount: parsedAmount,
@@ -109,7 +131,7 @@ export function BacktestSetup() {
       period: selectedPeriod,
       rebalancingPeriod: selectedRebalancing,
       dividendReinvested,
-      weights: activeWeights,
+      weights: normalizedWeights,
     };
 
     navigate("/backtest/result", { state: routeState });
@@ -226,8 +248,8 @@ export function BacktestSetup() {
           <div className="border-b border-border px-5 py-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="text-foreground font-bold text-xl">자산 구성 및 비중</div>
-              <span className={`text-sm font-bold tabular-nums ${Math.abs(totalWeight - 100) < 0.5 ? "text-primary" : "text-destructive"}`}>
-                합계 {totalWeight}%
+              <span className={`text-sm font-bold tabular-nums ${isWeightsValid ? "text-primary" : "text-destructive"}`}>
+                합계 {displayTotalWeight}%
               </span>
             </div>
 
@@ -244,8 +266,8 @@ export function BacktestSetup() {
               </ResponsiveContainer>
               <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
                 <div className="text-xs font-medium text-muted-foreground">총 비중</div>
-                <div className={`text-xl font-bold ${Math.abs(totalWeight - 100) < 0.5 ? "text-foreground" : "text-destructive"}`}>
-                  {totalWeight}%
+                <div className={`text-xl font-bold ${isWeightsValid ? "text-foreground" : "text-destructive"}`}>
+                  {displayTotalWeight}%
                 </div>
               </div>
             </div>
@@ -270,9 +292,18 @@ export function BacktestSetup() {
                             {hasName && <p className="text-xs font-medium uppercase text-muted-foreground">{item.symbol}</p>}
                           </div>
                         </div>
-                        <span className="w-12 text-right text-sm font-bold tabular-nums text-primary">{w}%</span>
+                        <span className={`w-12 text-right text-sm font-bold tabular-nums ${w > 0 ? "text-primary" : "text-destructive"}`}>{w}%</span>
                       </div>
-                      <Slider aria-label={`${displayName} 비중`} value={[w]} onValueChange={([v]) => handleWeightChange(item.symbol, v)} min={0} max={100} step={5} className="w-full" />
+                      <Slider
+                        thumbAriaLabel={`${displayName} 비중`}
+                        aria-label={`${displayName} 비중`}
+                        value={[w]}
+                        onValueChange={([v]) => handleWeightChange(item.symbol, v)}
+                        min={0}
+                        max={100}
+                        step={5}
+                        className="w-full"
+                      />
                     </div>
                   );
                 })}
@@ -326,8 +357,10 @@ export function BacktestSetup() {
             <FlaskConical className="h-5 w-5" />
             시뮬레이션 시작하기
           </button>
-          {!canStart && (
-            <p className="mt-3 text-center text-xs text-muted-foreground">비중 합계를 100%에 맞춰야 백테스트를 시작할 수 있습니다.</p>
+          {weightError && (
+            <p role="alert" className="mt-3 text-center text-xs font-medium text-destructive">
+              {weightError}
+            </p>
           )}
           <p className="mt-3 text-center text-xs leading-5 text-muted-foreground">
             EOD 종가 기준 참고 결과이며 실제 거래의 수수료·세금과 차이가 날 수 있습니다.
