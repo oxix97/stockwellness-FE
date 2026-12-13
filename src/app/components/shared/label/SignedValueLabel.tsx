@@ -25,7 +25,10 @@ export function SignedValueLabel({
   ariaLabelPrefix,
   fallback,
 }: SignedValueLabelProps) {
-  if (fallback !== undefined && (value === null || value === undefined || Number.isNaN(Number(value)))) {
+  if (
+    fallback !== undefined &&
+    (value === null || value === undefined || value === "" || !Number.isFinite(Number(value)))
+  ) {
     return <span className={cn("text-muted-foreground tabular-nums", className)}>{fallback}</span>;
   }
 

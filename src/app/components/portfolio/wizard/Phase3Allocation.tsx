@@ -10,11 +10,13 @@ interface Props {
 /** Task #78 — 위저드 3단계: 비중 슬라이더 + 합계 검증 */
 export function Phase3Allocation({ state, dispatch }: Props) {
   const total = state.assets.reduce((s, a) => s + a.targetWeight, 0);
+  const hasZeroWeight = state.assets.some((a) => !Number.isFinite(a.targetWeight) || a.targetWeight <= 0);
   const isOver = total > 100;
-  const isDone = total === 100;
+  const isDone = total === 100 && !hasZeroWeight;
+  const hasErrorState = isOver || (total === 100 && hasZeroWeight);
 
   // 프로그레스 색상
-  const progressColor = isDone ? "#2EBE7A" : isOver ? "#EF4444" : undefined;
+  const progressColor = isDone ? "#2EBE7A" : hasErrorState ? "#EF4444" : undefined;
 
   return (
     <div className="px-4 py-6 space-y-5">
@@ -50,7 +52,7 @@ export function Phase3Allocation({ state, dispatch }: Props) {
           <span className="text-sm font-semibold text-foreground">목표 비중 합계</span>
           <span
             className="text-sm font-bold tabular-nums"
-            style={{ color: isDone ? "var(--primary)" : isOver ? "var(--destructive)" : undefined }}
+            style={{ color: isDone ? "var(--primary)" : hasErrorState ? "var(--destructive)" : undefined }}
           >
             {total}%
             {isDone && " ✓"}
@@ -59,7 +61,7 @@ export function Phase3Allocation({ state, dispatch }: Props) {
         </div>
         <div
           className="h-2 rounded-full overflow-hidden"
-          style={{ background: isOver ? "#FEE2E2" : undefined }}
+          style={{ background: hasErrorState ? "#FEE2E2" : undefined }}
         >
           <Progress
             value={Math.min(total, 100)}
@@ -69,6 +71,11 @@ export function Phase3Allocation({ state, dispatch }: Props) {
         </div>
         {isOver && (
           <p className="text-xs text-red-500 mt-1">합계가 100%를 초과했습니다. 비중을 조정해주세요.</p>
+        )}
+        {hasZeroWeight && (
+          <p role="alert" className="text-xs text-destructive mt-1">
+            모든 선택 종목의 비중은 1% 이상이어야 합니다. 제외할 종목은 이전 단계에서 삭제해주세요.
+          </p>
         )}
       </div>
 
@@ -85,7 +92,11 @@ export function Phase3Allocation({ state, dispatch }: Props) {
                   <p className="text-muted-foreground text-xs">{asset.ticker}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-foreground font-bold text-sm tabular-nums">
+                  <p
+                    className={`font-bold text-sm tabular-nums ${
+                      asset.targetWeight <= 0 ? "text-destructive" : "text-foreground"
+                    }`}
+                  >
                     {asset.targetWeight}%
                   </p>
                   <p className="text-muted-foreground text-xs tabular-nums">
