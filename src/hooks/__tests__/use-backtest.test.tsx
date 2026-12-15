@@ -85,6 +85,44 @@ describe("useBacktest", () => {
     expect(request).not.toHaveProperty("benchmarkTicker");
   });
 
+  it.each([
+    { code: "KOSPI" as const, totalReturn: 3, alpha: 1, beta: 0.1, relativeMdd: -4 },
+    { code: "KOSDAQ" as const, totalReturn: 7, alpha: 3, beta: 0.3, relativeMdd: -8 },
+    { code: "SP500" as const, totalReturn: 12, alpha: 7, beta: 0.9, relativeMdd: -12 },
+  ])("$code primary comparison supplies its own scalar metrics", async (primary) => {
+    const comparisons = [
+      { ticker: "KOSPI", indexName: "KOSPI", totalReturn: 3, alpha: 1, beta: 0.1, relativeMdd: -4 },
+      { ticker: "KOSDAQ", indexName: "KOSDAQ", totalReturn: 7, alpha: 3, beta: 0.3, relativeMdd: -8 },
+      { ticker: "SP500", indexName: "S&P 500", totalReturn: 12, alpha: 7, beta: 0.9, relativeMdd: -12 },
+    ];
+    mockRunBacktest.mockResolvedValue({
+      dailyResults: makeDailyResults(2),
+      primaryBenchmark: primary.code,
+      totalReturnRate: 99,
+      alpha: 98,
+      beta: 97,
+      relativeMdd: 96,
+      comparisons,
+    });
+
+    const { result } = renderHookWithQuery(() => useBacktest());
+    act(() => {
+      result.current.run({ strategy: "LUMP_SUM", amount: 1_000_000, primaryBenchmark: primary.code, dividendReinvested: false });
+    });
+
+    await waitFor(() => expect(result.current.comparison?.ticker).toBe(primary.code));
+    const [, request] = mockRunBacktest.mock.calls[0];
+    expect(request.primaryBenchmark).toBe(primary.code);
+    expect(request.dividendReinvested).toBe(false);
+    expect(result.current.metrics).toMatchObject({
+      benchmarkReturn: primary.totalReturn,
+      outperformance: primary.alpha,
+      alpha: primary.alpha,
+      beta: primary.beta,
+      relativeMdd: primary.relativeMdd,
+    });
+  });
+
   it("getMetrics — dailyResults 비어있으면 null", async () => {
     mockRunBacktest.mockResolvedValue({ dailyResults: [], totalReturnRate: undefined });
 
@@ -158,10 +196,27 @@ describe("computeMetrics", () => {
     expect(Math.abs(m.outperformance! - (m.totalReturn! - m.benchmarkReturn!))).toBeLessThanOrEqual(0.2);
   });
 
-  it("mdd — 상승 추세이면 0 이상", () => {
-    const results = makeDailyResults(50);
-    const m = computeMetrics(results)!;
-    expect(m.mdd).toBeGreaterThanOrEqual(0);
+  it("mdd — 상승 추세이면 0, 낙폭 발생 시 음수 반환", () => {
+    const rising = makeDailyResults(50);
+    expect(computeMetrics(rising)!.mdd).toBe(0);
+
+    const drawdownSeries = [
+      { date: "2025-01-01", totalValue: 10_000_000, returnRate: 0 },
+      { date: "2025-01-02", totalValue: 12_000_000, returnRate: 20 },
+      { date: "2025-01-03", totalValue: 9_600_000, returnRate: -4 },
+    ];
+    expect(computeMetrics(drawdownSeries)!.mdd).toBe(-20);
+  });
+
+  it("미산출 지표(sharpeRatio, sortinoRatio, cagr, recoveryPeriod)와 산출 불가 beta는 null을 반환한다", () => {
+    const singlePoint = [{ date: "2025-01-01", portfolioReturnRate: 3.5, benchmarkReturnRates: { KOSPI: 1.2 } }];
+    const m = computeMetrics(singlePoint)!;
+    expect(m.sharpeRatio).toBeNull();
+    expect(m.sortinoRatio).toBeNull();
+    expect(m.cagr).toBeNull();
+    expect(m.recoveryPeriod).toBeNull();
+    expect(m.beta).toBeNull();
+    expect(m.mdd).toBe(0);
   });
 
   it("Beta — 포트폴리오와 벤치마크가 완전히 같으면 1에 근사", () => {
@@ -174,7 +229,8 @@ describe("computeMetrics", () => {
       benchmarkReturnRate: i * 0.1, // 동일
     }));
     const m = computeMetrics(results)!;
-    expect(Math.abs(m.beta - 1)).toBeLessThan(0.1);
+    expect(m.beta).not.toBeNull();
+    expect(Math.abs(m.beta! - 1)).toBeLessThan(0.1);
   });
 });
 

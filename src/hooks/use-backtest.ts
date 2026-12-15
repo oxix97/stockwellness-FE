@@ -50,11 +50,26 @@ interface LegacyMetricPoint {
   benchmarkReturnRates?: Record<string, number>;
 }
 
+export interface ComputedSimulationMetrics {
+  totalReturn: number;
+  benchmarkReturn: number | null;
+  outperformance: number | null;
+  finalValue: number | null;
+  mdd: number;
+  sharpeRatio: number | null;
+  sortinoRatio: number | null;
+  cagr: number | null;
+  beta: number | null;
+  recoveryPeriod: number | null;
+}
+
 /**
  * 포트폴리오 요약 위젯의 과거 응답을 위한 보조 계산기입니다.
  * 백테스트 결과 화면은 서버 지표만 사용하고 이 함수로 금융 지표를 재계산하지 않습니다.
  */
-export function computeMetrics(results: LegacyMetricPoint[] | undefined) {
+export function computeMetrics(
+  results: LegacyMetricPoint[] | undefined,
+): ComputedSimulationMetrics | null {
   if (!results || results.length === 0) return null;
 
   const last = results[results.length - 1];
@@ -67,15 +82,15 @@ export function computeMetrics(results: LegacyMetricPoint[] | undefined) {
   const portfolioReturns: number[] = [];
   const benchmarkReturns: number[] = [];
   results.forEach((result) => {
-    const value = result.totalValue ?? (result.returnRate != null ? 1 + result.returnRate / 100 : null);
+    const rate = result.returnRate ?? result.portfolioReturnRate;
+    const value = result.totalValue ?? (rate != null ? 1 + rate / 100 : null);
     if (value == null || !Number.isFinite(value) || value <= 0) return;
     if (value > maxVal) maxVal = value;
     const drawdown = (maxVal - value) / maxVal;
     if (drawdown > maxDrawdown) maxDrawdown = drawdown;
-    const portfolioReturn = result.returnRate ?? result.portfolioReturnRate;
     const benchmarkValue = result.benchmarkReturnRate ?? (result.benchmarkReturnRates ? Object.values(result.benchmarkReturnRates)[0] : null);
-    if (portfolioReturn != null && benchmarkValue != null) {
-      portfolioReturns.push(portfolioReturn);
+    if (rate != null && benchmarkValue != null) {
+      portfolioReturns.push(rate);
       benchmarkReturns.push(benchmarkValue);
     }
   });
@@ -89,17 +104,20 @@ export function computeMetrics(results: LegacyMetricPoint[] | undefined) {
     return variance === 0 ? null : +(covariance / variance).toFixed(2);
   })();
 
+  const rawMdd = +(maxDrawdown * 100).toFixed(1);
+  const mdd = rawMdd === 0 ? 0 : -rawMdd;
+
   return {
     totalReturn: +totalReturn.toFixed(1),
-    benchmarkReturn: +(benchmarkReturn ?? 0).toFixed(1),
-    outperformance: +(totalReturn - (benchmarkReturn ?? 0)).toFixed(1),
-    finalValue: last.totalValue ?? 0,
-    mdd: +(maxDrawdown * 100).toFixed(1),
-    sharpeRatio: 0,
-    sortinoRatio: 0,
-    cagr: 0,
-    beta: beta ?? 1,
-    recoveryPeriod: 0,
+    benchmarkReturn: benchmarkReturn != null ? +benchmarkReturn.toFixed(1) : null,
+    outperformance: benchmarkReturn != null ? +(totalReturn - benchmarkReturn).toFixed(1) : null,
+    finalValue: last.totalValue ?? null,
+    mdd,
+    sharpeRatio: null,
+    sortinoRatio: null,
+    cagr: null,
+    beta,
+    recoveryPeriod: null,
   };
 }
 
