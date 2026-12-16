@@ -32,8 +32,24 @@ vi.mock("recharts", () => {
     XAxis: Base,
     YAxis: Base,
     Cell: () => <div />,
-    Pie: ({ dataKey, nameKey }: { dataKey?: string; nameKey?: string }) => (
-      <div data-testid="pie-props" data-data-key={dataKey} data-name-key={nameKey} />
+    Pie: ({
+      dataKey,
+      nameKey,
+      isAnimationActive,
+      data,
+    }: {
+      dataKey?: string;
+      nameKey?: string;
+      isAnimationActive?: boolean;
+      data?: Array<{ name: string }>;
+    }) => (
+      <div
+        data-testid="pie-props"
+        data-data-key={dataKey}
+        data-name-key={nameKey}
+        data-animation-active={String(isAnimationActive)}
+        data-names={data?.map((item) => item.name).join("|")}
+      />
     ),
     Line: ({ dataKey, name }: { dataKey?: string; name?: string }) => (
       <div data-testid="line-props" data-data-key={String(dataKey)} data-name={name} />
@@ -64,6 +80,24 @@ describe("Portfolio widgets", () => {
     const pie = screen.getAllByTestId("pie-props")[0];
     expect(pie).toHaveAttribute("data-data-key", "value");
     expect(pie).toHaveAttribute("data-name-key", "name");
+  });
+
+  it("DiversificationWidget는 Drawer 안에서도 즉시 그려지도록 Pie 애니메이션을 끄고 원시 섹터 코드를 미분류로 표시한다", () => {
+    mockUsePortfolioSummary.mockReturnValue({
+      diversification: makeDiversification({
+        sectorRatios: [
+          { name: "0000", value: 50 },
+          { name: "전기·전자", value: 50 },
+        ],
+      }),
+      isLoading: false,
+    } as ReturnType<typeof usePortfolioSummary>);
+
+    renderWithQuery(<DiversificationWidget />);
+
+    const pies = screen.getAllByTestId("pie-props");
+    pies.forEach((pie) => expect(pie).toHaveAttribute("data-animation-active", "false"));
+    expect(pies[1]).toHaveAttribute("data-names", "미분류|전기·전자");
   });
 
   it("RebalancingWidget는 lastUpdated 없이도 리밸런싱 정보를 렌더링한다", () => {
