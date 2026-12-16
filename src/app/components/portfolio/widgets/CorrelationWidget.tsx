@@ -1,7 +1,7 @@
 import React from "react";
 import { usePortfolioCorrelation } from "@/hooks/use-portfolio";
 import { Loader2, Info } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import {
   Tooltip,
   TooltipContent,
@@ -104,16 +104,16 @@ export function CorrelationWidget() {
         </div>
       </div>
 
-      <div className="overflow-x-auto pb-6 -mx-4 px-4 scrollbar-hide">
+      <div className="overflow-x-auto pt-6 pb-6 -mx-4 pl-4 pr-8 scrollbar-hide">
         <div 
           className="grid gap-1 min-w-max" 
           style={{ gridTemplateColumns: `70px repeat(${tickers.length}, 44px)` }}
         >
           {/* Header row */}
-          <div className="h-12" />
+          <div className="h-16" />
           {tickers.map((ticker) => (
-            <div key={ticker} className="flex h-12 w-11 items-end justify-center pb-2">
-              <span className="text-[10px] font-black text-muted-foreground rotate-[-45deg] origin-bottom-left whitespace-nowrap pl-2">
+            <div key={ticker} className="flex h-16 w-11 items-end justify-start pb-2">
+              <span className="text-[10px] font-black text-muted-foreground origin-bottom-left -rotate-45 translate-x-3 whitespace-nowrap">
                 {ticker}
               </span>
             </div>
