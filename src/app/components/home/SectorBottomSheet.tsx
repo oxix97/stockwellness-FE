@@ -20,7 +20,7 @@ import {
   SectorComparisonResponse,
   SectorDetailResponse,
 } from "@/types/api";
-import { formatCurrency, formatSignedCurrency } from "@/utils/format";
+import { formatCurrency, formatSectorName, formatSignedCurrency } from "@/utils/format";
 import { getTrendClassName } from "@/utils/trend";
 import { useSectorDetail, useSector } from "@/hooks/use-sector";
 
@@ -92,6 +92,7 @@ function SheetBody({
   isComparisonLoading: boolean
 }) {
   const navigate = useNavigate();
+  const sectorName = formatSectorName(sector.sectorName);
   const isUp = (sector.fluctuationRate ?? 0) >= 0;
   const ti = sector.technicalIndicators;
   const hasAnyIndicator = Boolean(
@@ -142,10 +143,10 @@ function SheetBody({
           <div className="relative z-10 flex items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-11 h-11 rounded-xl bg-secondary flex items-center justify-center text-2xl shadow-inner shrink-0">
-                {getSectorIcon(sector.sectorName)}
+                {getSectorIcon(sectorName)}
               </div>
               <div className="min-w-0">
-                <h2 className="text-foreground font-extrabold text-lg truncate">{sector.sectorName}</h2>
+                <h2 className="text-foreground font-extrabold text-lg truncate">{sectorName}</h2>
                 {formattedBaseDate && (
                   <p className="text-[11px] font-medium text-muted-foreground">{formattedBaseDate} 종가 기준</p>
                 )}
@@ -173,7 +174,7 @@ function SheetBody({
                 value={sector.fluctuationRate}
                 format="percent"
                 className="text-base font-bold"
-                ariaLabelPrefix={`${sector.sectorName} 등락률`}
+                ariaLabelPrefix={`${sectorName} 등락률`}
               />
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                 isUp ? "border-up/30 bg-up/10 text-up" : "border-down/30 bg-down/10 text-down"

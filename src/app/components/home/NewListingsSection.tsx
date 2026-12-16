@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { useNavigate } from "react-router";
+import { formatSectorName } from "@/utils/format";
 import { useStock } from "@/hooks/use-stock";
 import { NewListingStock } from "@/types/api";
 import { HomeCard, HomeCardSkeleton } from "./HomeCard";
@@ -68,7 +69,8 @@ export function NewListingsSection() {
 
 function NewListingCard({ stock }: { stock: NewListingStock }) {
   const navigate = useNavigate();
-  const sectorIcon = stock.sectorName ? getSectorIcon(stock.sectorName) : "🏢";
+  const sectorName = formatSectorName(stock.sectorName);
+  const sectorIcon = stock.sectorName ? getSectorIcon(sectorName) : "🏢";
   
   return (
     <HomeCard
@@ -95,9 +97,7 @@ function NewListingCard({ stock }: { stock: NewListingStock }) {
         <span className={newListingTone.marketTypeClassName}>{stock.marketType}</span>
       }
       description={
-        stock.sectorName && (
-          <span className="text-[10px] text-muted-foreground truncate">{stock.sectorName}</span>
-        )
+        <span className="text-[10px] text-muted-foreground truncate">{sectorName}</span>
       }
       className={newListingTone.cardClassName}
     />

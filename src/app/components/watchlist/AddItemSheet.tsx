@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Search, X, Plus, Check } from "lucide-react";
 import { Sheet, SheetContent } from "@/app/components/ui";
 import { useSearch } from "@/hooks/use-search";
+import { formatSectorName } from "@/utils/format";
 import { useWatchlist } from "@/hooks/use-watchlist";
 import { toast } from "sonner";
 
@@ -107,7 +108,7 @@ export function AddItemSheet({ groupId, existingTickers, onClose }: AddItemSheet
                       <p className="text-muted-foreground text-xs mt-0.5">
                         {stock.ticker}
                         {stock.marketType ? ` · ${stock.marketType}` : ""}
-                        {stock.sectorName ? ` · ${stock.sectorName}` : ""}
+                        {stock.sectorName != null ? ` · ${formatSectorName(stock.sectorName)}` : ""}
                       </p>
                     </div>
                     <div className="shrink-0 ml-3">

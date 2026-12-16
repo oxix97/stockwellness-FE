@@ -109,6 +109,20 @@ describe("AddItemSheet", () => {
     expect(screen.getAllByText("추가").length).toBe(2);
   });
 
+  it("검색 결과에 원시 섹터 코드 대신 미분류를 표시한다", () => {
+    mockUseSearch.mockReturnValue({
+      keyword: "삼성",
+      setKeyword: mockSetKeyword,
+      autocomplete: {
+        data: { pages: [{ content: [makeSearchResult({ sectorName: "0000" })] }] },
+        isLoading: false,
+      },
+    });
+    renderWithQuery(<AddItemSheet groupId={1} existingTickers={[]} onClose={vi.fn()} />);
+    expect(screen.getByText("005930 · KOSPI · 미분류")).toBeInTheDocument();
+    expect(screen.queryByText(/· 0000/)).not.toBeInTheDocument();
+  });
+
   it("이미 추가된 종목은 '추가됨' 표시 + 버튼 비활성화", () => {
     mockUseSearch.mockReturnValue({
       keyword: "삼성",
