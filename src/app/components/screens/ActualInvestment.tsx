@@ -1,10 +1,21 @@
 import type { Account } from "@/types/actual";
+import { Button } from "@/app/components/ui/button";
 
-export function ActualInvestment({ account }: { account?: Account }) {
+interface Props {
+  account?: Account;
+  onCreateAccount?: (trigger: HTMLButtonElement) => void;
+}
+
+export function ActualInvestment({ account, onCreateAccount }: Props) {
   if (!account) return <section data-testid="actual-investment" className="page-shell page-content py-10">
     <div className="rounded-3xl border bg-card p-6 text-center">
-      <p className="text-lg font-bold">실제 계정을 추가해 보세요</p>
+      <p className="text-lg font-bold">{onCreateAccount ? "실제 계정을 추가해 보세요" : "실제 계정을 선택해 주세요"}</p>
       <p className="mt-2 text-sm text-muted-foreground">실제 계정의 이름과 증권사 메모를 관리할 수 있습니다.</p>
+      {onCreateAccount && (
+        <Button className="mt-4 min-h-11" onClick={(event) => onCreateAccount(event.currentTarget)}>
+          첫 실제 계정 만들기
+        </Button>
+      )}
     </div>
   </section>;
   return <section data-testid="actual-investment" className="page-shell page-content space-y-4 py-6">

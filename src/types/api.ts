@@ -560,6 +560,9 @@ export interface WatchlistItemDetail {
 }
 
 export interface WatchlistItemListResponse {
+  /** 종가 기준일. 구버전 응답은 두 필드 모두 생략한다. */
+  asOfDate?: string | null;
+  baseDate?: string | null;
   groupName: string;
   items: WatchlistItemDetail[];
 }

@@ -28,7 +28,7 @@ describe("SectorBottomSheet", () => {
         <SectorBottomSheet
           sector={{
             sectorCode: "0002",
-            sectorName: "Synthetic KOSPI sector",
+            sectorName: "0000",
             baseDate: "2026-11-17",
             currentPrice: 101.0,
             fluctuationRate: 1.0,
@@ -52,6 +52,8 @@ describe("SectorBottomSheet", () => {
       </MemoryRouter>,
     );
 
+    expect(screen.getByRole("heading", { name: "미분류" })).toBeInTheDocument();
+    expect(screen.queryByText("0000")).not.toBeInTheDocument();
     expect(screen.getByText("2026.11.17 종가 기준")).toBeInTheDocument();
     expect(screen.getByText("과열 아님")).toBeInTheDocument();
     expect(screen.getByText("데이터 부족으로 진단이 불가능합니다.")).toBeInTheDocument();

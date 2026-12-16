@@ -2,6 +2,7 @@ import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recha
 import { Skeleton } from "@/app/components/ui";
 import { usePortfolioSummary } from "@/hooks/use-portfolio";
 import { AssetRatio } from "@/types/api";
+import { formatSectorName } from "@/utils/format";
 
 const CHART_COLORS = [
   "var(--primary)",
@@ -25,7 +26,10 @@ export function DiversificationWidget() {
   }
 
   const assetData = diversification?.assetRatios ?? [];
-  const sectorData = diversification?.sectorRatios ?? [];
+  const sectorData = (diversification?.sectorRatios ?? []).map((item) => ({
+    ...item,
+    name: formatSectorName(item.name),
+  }));
   const countryData = diversification?.countryRatios ?? [];
   const hasAnyChartData = assetData.length > 0 || sectorData.length > 0 || countryData.length > 0;
 
@@ -57,10 +61,12 @@ export function DiversificationWidget() {
     return (
       <div className="bg-card rounded-2xl p-4 border border-border">
         <p className="text-foreground font-semibold text-sm mb-4">{title}</p>
-        <ResponsiveContainer width="100%" height={220}>
+        <div className="h-[220px] w-full min-w-0">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <PieChart>
             <Pie
               data={data}
+              isAnimationActive={false}
               dataKey="value"
               nameKey="name"
               cx="50%"
@@ -86,6 +92,7 @@ export function DiversificationWidget() {
             />
           </PieChart>
         </ResponsiveContainer>
+        </div>
       </div>
     );
   };

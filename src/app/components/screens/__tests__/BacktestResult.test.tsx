@@ -400,16 +400,16 @@ describe("BacktestResult", () => {
     renderWithQuery(<BacktestResult />);
 
     const day0Tooltip = screen.getByTestId("chart-tooltip-point-2025-11-18");
-    expect(within(day0Tooltip).getByText("Nov 18")).toBeInTheDocument();
+    expect(within(day0Tooltip).getByText("11월 18일")).toBeInTheDocument();
     expect(within(day0Tooltip).getAllByLabelText("보합 0.00%")).toHaveLength(2);
 
     const nov13Tooltip = screen.getByTestId("chart-tooltip-point-2026-11-13");
-    expect(within(nov13Tooltip).getByText("Nov 13")).toBeInTheDocument();
+    expect(within(nov13Tooltip).getByText("11월 13일")).toBeInTheDocument();
     expect(within(nov13Tooltip).getByText(/내 포트폴리오:/)).toHaveTextContent("내 포트폴리오: ▲ 8.4%");
     expect(within(nov13Tooltip).getByText(/KOSPI:/)).toHaveTextContent("KOSPI: ▲ 28.6%");
 
     const nov17Tooltip = screen.getByTestId("chart-tooltip-point-2026-11-17");
-    expect(within(nov17Tooltip).getByText("Nov 17")).toBeInTheDocument();
+    expect(within(nov17Tooltip).getByText("11월 17일")).toBeInTheDocument();
     expect(within(nov17Tooltip).getByText(/내 포트폴리오:/)).toHaveTextContent("내 포트폴리오: ▼ 15.2%");
     expect(within(nov17Tooltip).getByText(/내 포트폴리오:/)).not.toHaveTextContent("21.7%");
     expect(within(nov17Tooltip).getByLabelText("하락 ▼ 15.2%")).toHaveClass("text-down");
@@ -491,7 +491,7 @@ describe("BacktestResult", () => {
     renderWithQuery(<BacktestResult />);
 
     const nov17Tooltip = screen.getByTestId("chart-tooltip-point-2026-11-17");
-    expect(within(nov17Tooltip).getByText("Nov 17")).toBeInTheDocument();
+    expect(within(nov17Tooltip).getByText("11월 17일")).toBeInTheDocument();
     expect(within(nov17Tooltip).getByText(/내 포트폴리오:/)).toHaveTextContent("내 포트폴리오: ▼ 15.2%");
     expect(within(nov17Tooltip).getByText(/KOSDAQ:/)).toHaveTextContent("KOSDAQ: ▼ 21.9%");
     expect(within(nov17Tooltip).getByLabelText("하락 ▼ 21.9%")).toHaveClass("text-down");

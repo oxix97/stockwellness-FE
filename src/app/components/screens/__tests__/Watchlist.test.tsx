@@ -57,6 +57,30 @@ describe("Watchlist — FAB 및 종목 추가 바텀시트 연동", () => {
     vi.clearAllMocks();
   });
 
+  it("종가와 KST 조회 시각을 분리하고 중첩 섹션 여백을 제거한다", () => {
+    const dataUpdatedAt = Date.parse("2026-12-16T03:59:00Z");
+    mockUseWatchlist.mockReturnValue({
+      ...makeDefaultWatchlist(),
+      useGroupItems: () => ({ data: makeWatchlistItems(), dataUpdatedAt, isLoading: false }),
+    });
+    renderWithQuery(<Watchlist />);
+    expect(screen.getByText(/종가\(EOD\) 기준 · 조회 시각 .*12:59/)).toBeInTheDocument();
+    expect(screen.queryByText(/마지막 업데이트/)).not.toBeInTheDocument();
+    const section = screen.getByText("오늘 체크할 종목").closest("section");
+    expect(section).not.toHaveClass("page-shell");
+    expect(section?.closest(".grid")).toHaveClass("grid-cols-1");
+  });
+
+  it.each([
+    { asOfDate: "2026-12-15", baseDate: "2026-12-14" },
+    { asOfDate: null, baseDate: "2026-12-15" },
+  ])("종가 기준일이 있으면 조회 시각보다 우선한다: %o", (dates) => {
+    mockUseWatchlist.mockReturnValue(makeDefaultWatchlist({ itemsData: makeWatchlistItems(dates) }));
+    renderWithQuery(<Watchlist />);
+    expect(screen.getByText("2026.12.15 종가 기준")).toBeInTheDocument();
+    expect(screen.queryByText(/조회 시각/)).not.toBeInTheDocument();
+  });
+
   it("그룹 선택 시 FAB '+' 버튼 표시", async () => {
     mockUseWatchlist.mockReturnValue(makeDefaultWatchlist());
 

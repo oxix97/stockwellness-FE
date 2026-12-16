@@ -41,6 +41,13 @@ describe("More — 로그아웃", () => {
     clearAuthState();
   });
 
+  it("가입일은 한국 날짜의 연월일을 표시한다", () => {
+    setAuthState({ joinedDate: "2026-03-17T03:29:34.906493" });
+    renderWithQuery(<More />);
+    expect(screen.getByText("2026.03.17")).toBeInTheDocument();
+    expect(screen.queryByText("Mar 17")).not.toBeInTheDocument();
+  });
+
   it("logout mutation을 실행하고 완료 후 로그인 화면으로 이동한다", async () => {
     renderWithQuery(<More />);
 

@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { SignedValueLabel } from "@/app/components/shared/label/SignedValueLabel";
+import { formatSectorName } from "@/utils/format";
 import { useSector } from "@/hooks/use-sector";
 import { HomeCard, HomeCardSkeleton } from "./HomeCard";
 import { HomeBadge } from "./HomeListItem";
@@ -64,14 +65,15 @@ function RankingCard({
   sector: SectorRankingItem;
   onClick: () => void;
 }) {
+  const sectorName = formatSectorName(sector.sectorName);
   const isUp = sector.fluctuationRate >= 0;
   const tone = getHomeCardTone(isUp ? "up" : "down");
   
   return (
     <HomeCard
       onTap={onClick}
-      title={sector.sectorName}
-      icon={getSectorIcon(sector.sectorName)}
+      title={sectorName}
+      icon={getSectorIcon(sectorName)}
       surfaceDecoration={tone.decoration}
       className={tone.cardClassName}
       badge={
@@ -85,7 +87,7 @@ function RankingCard({
         <SignedValueLabel
           value={sector.fluctuationRate}
           format="percent"
-          ariaLabelPrefix={`${sector.sectorName} 등락률`}
+          ariaLabelPrefix={`${sectorName} 등락률`}
         />
       }
     />
