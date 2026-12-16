@@ -95,7 +95,7 @@ describe("StockDetail Screen - 주봉 차트 데이터 검증", () => {
     expect(screen.getByText(/78,000/)).toBeDefined();
   });
 
-  it("주봉 데이터와 벤치마크 데이터의 날짜가 일치하지 않을 때 벤치마크 라인이 그려지지 않는 문제 (정합성 재현)", async () => {
+  it("가격일 이후의 벤치마크는 과거 차트에 노출하지 않는다", () => {
     const mockHistoryMismatch = {
       isLoading: false,
       data: {
@@ -123,12 +123,27 @@ describe("StockDetail Screen - 주봉 차트 데이터 검증", () => {
     renderWithQuery(<StockDetail />);
     fireEvent.click(screen.getByRole("button", { name: "주봉" }));
 
-    await waitFor(() => {
-      // 이제는 날짜가 1일 차이나도 가장 가까운(이전) 벤치마크 데이터를 찾거나 
-      // 최소한 렌더링 시 KOSPI 레이블이 나타나야 함 (hasBenchmarkData가 true가 되어야 함)
-      // 단, 위 모크에서는 가격(04-01), 벤치마크(04-02)이므로 여전히 null일 수 있음. 
-      // 모크를 수정하여 이전 날짜 데이터를 넣어 테스트.
+    expect(screen.queryByText("KOSPI")).not.toBeInTheDocument();
+  });
+
+  it("저변동 종목에는 종가선 범례와 벤치마크, 미분류 섹터를 표시한다", () => {
+    const prices = [100_800, 101_675].map((close, i) => ({
+      date: `2026-12-1${i}`, open: close, high: close, low: close, close, volume: i,
+    }));
+    mockUseStock.mockReturnValue({
+      useHistory: () => ({
+        data: {
+          prices, benchmarkName: "KOSPI",
+          benchmarks: prices.map(({ date }, i) => ({ date, returnRate: i ? -24.62 : 0 })),
+        },
+      }),
+      useReturns: () => ({ data: null }),
+      useDetail: () => ({ data: { sectorName: "0000" } }),
     });
+    renderWithQuery(<StockDetail />);
+    expect(screen.getByText("005930 · 미분류")).toBeInTheDocument();
+    expect(screen.getByText("종가")).toBeInTheDocument();
+    expect(screen.getByText("KOSPI")).toBeInTheDocument();
   });
 
   it("주봉 데이터와 벤치마크 데이터의 날짜가 일치하지 않아도 가장 가까운 이전 데이터를 매칭함", async () => {

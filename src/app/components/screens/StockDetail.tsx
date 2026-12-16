@@ -10,7 +10,8 @@ import { useAuthStore } from "@/store/auth";
 import { Button, Skeleton, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/app/components/ui";
 import { PageHeader, AdUnit } from "@/app/components/shared";
 import { SignedValueLabel } from "@/app/components/shared/label/SignedValueLabel";
-import { formatCurrency } from "@/utils/format";
+import { formatCurrency, formatSectorName } from "@/utils/format";
+import { minVolumePixels, prepareStockChart } from "@/utils/stock-chart";
 import { ChartPeriod, ChartFrequency, StockReturnsResponse } from "@/types/api";
 import { toast } from "sonner";
 
@@ -34,8 +35,6 @@ interface CandleEntry {
   close: number;
   high: number;
   low: number;
-  bodyLow: number;
-  bodyHeight: number;
   isUp: boolean;
   volume: number;
   ma5: number | null;
@@ -47,7 +46,7 @@ interface CandleEntry {
 interface PriceSectionProps {
   ticker: string;
   stockName: string | undefined;
-  sectorName: string | undefined;
+  sectorName: string | null | undefined;
   marketType: string | undefined;
   currency: string | undefined;
   latestPrice: number | null;
@@ -230,11 +229,6 @@ export function StockDetail() {
     const first = prices[0].close;
     const latest = prices[prices.length - 1].close;
 
-    // 전체 가격 범위 (최소 몸통 높이 계산용)
-    const allPrices = prices.flatMap((p) => [p.high, p.low]);
-    const priceRange = Math.max(...allPrices) - Math.min(...allPrices);
-    const minBodyHeight = priceRange * 0.003;
-
     // 벤치마크: {date, returnRate}를 날짜 기준 Map으로 만들어 빠르게 조회
     const benchmarkMap = new Map(benchmarks.map((b) => [b.date, b.returnRate]));
 
@@ -259,8 +253,6 @@ export function StockDetail() {
           close: p.close,
           high: p.high,
           low: p.low,
-          bodyLow: Math.min(p.open, p.close),
-          bodyHeight: Math.max(Math.abs(p.close - p.open), minBodyHeight),
           isUp: p.close >= p.open,
           volume: p.volume,
           ma5: p.ma5 ?? null,
@@ -594,7 +586,7 @@ function PriceSection({
         </div>
         <div className="mt-4 mb-1 text-sm font-medium text-muted-foreground">
           {ticker}
-          {sectorName ? ` · ${sectorName}` : ""}
+          {sectorName != null ? ` · ${formatSectorName(sectorName)}` : ""}
         </div>
         {stockName && <div className="mb-2 text-lg font-bold text-foreground">{stockName}</div>}
         {latestPrice == null ? (
@@ -677,6 +669,7 @@ function ChartSection({
   isMissingPrice = false,
   onRetry,
 }: ChartSectionProps) {
+  const { domain, bars, showClose } = useMemo(() => prepareStockChart(data), [data]);
   if (isError) {
     return (
       <div role="alert" className="bg-card px-6 py-10 h-[320px] flex flex-col items-center justify-center gap-3 text-center">
@@ -702,10 +695,10 @@ function ChartSection({
   const labelMap: Record<string, string> = { "일봉": "일봉", "주봉": "주봉", "월봉": "월봉" };
   const maxVolume = Math.max(...data.map((d) => d.volume || 0), 1);
   const interval = Math.floor(data.length / 4);
-  const hasBenchmarkData = data.some((d) => d.benchmark !== null);
+  const hasBenchmarkData = data.some((d) => Number.isFinite(d.benchmark));
 
   return (
-    <div className="bg-card px-6 py-10">
+    <div className="bg-card px-6 pt-10 pb-1">
       <div className="mb-4">
         <span className="text-muted-foreground text-sm font-bold">{labelMap[periodLabel]}</span>
       </div>
@@ -723,6 +716,12 @@ function ChartSection({
           <span className="w-4 h-0.5 inline-block rounded" style={{ backgroundColor: CHART_COLORS.ma60 }} />
           <span className="text-muted-foreground">MA60</span>
         </span>
+        {showClose && (
+          <span className="flex items-center gap-1">
+            <span className="w-4 h-0.5 inline-block rounded bg-primary" />
+            <span className="text-muted-foreground">종가</span>
+          </span>
+        )}
         {hasBenchmarkData && (
           <span className="flex items-center gap-1">
             <svg width="16" height="4" viewBox="0 0 16 4">
@@ -734,9 +733,9 @@ function ChartSection({
       </div>
 
       {/* 캔들 + 라인 차트 */}
-      <div className="h-64">
+      <div className="h-64" role="group" aria-label="가격 차트">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ left: 0, right: 0 }}>
+          <ComposedChart data={bars} margin={{ left: 0, right: 0 }}>
             <XAxis
               dataKey="date"
               tick={{ fontSize: 9, fontWeight: 500 }}
@@ -744,16 +743,13 @@ function ChartSection({
               interval={interval}
               tickFormatter={(v: string) => v.slice(5)}
             />
-            <YAxis hide domain={["auto", "auto"]} />
+            <YAxis hide domain={domain} allowDataOverflow={false} />
             <Tooltip
               content={<CandleTooltip currencySymbol={currencySymbol} />}
               cursor={{ stroke: CHART_COLORS.cursor, strokeWidth: 1, strokeDasharray: "4 4" }}
             />
 
-            {/* 투명 베이스: bodyLow 위치까지 올려줌 */}
-            <Bar dataKey="bodyLow" stackId="candle" fill="transparent" stroke="none" isAnimationActive={false} maxBarSize={10} />
-            {/* 캔들 몸통: bodyLow에서 bodyHeight만큼 */}
-            <Bar dataKey="bodyHeight" stackId="candle" isAnimationActive={false} maxBarSize={10} radius={[1, 1, 1, 1]}>
+            <Bar dataKey="body" isAnimationActive={false} maxBarSize={10} radius={[1, 1, 1, 1]}>
               {data.map((entry, i) => (
                 <Cell key={i} fill={entry.isUp ? CHART_COLORS.up : CHART_COLORS.down} />
               ))}
@@ -771,20 +767,33 @@ function ChartSection({
             />
 
             {/* MA 라인들 */}
-            <Line type="monotone" dataKey="ma5"  stroke={CHART_COLORS.ma5}  strokeWidth={1} dot={false} animationDuration={0} connectNulls />
-            <Line type="monotone" dataKey="ma20" stroke={CHART_COLORS.ma20} strokeWidth={1} dot={false} animationDuration={0} connectNulls />
-            <Line type="monotone" dataKey="ma60" stroke={CHART_COLORS.ma60} strokeWidth={1} dot={false} animationDuration={0} connectNulls />
+            <Line type="monotone" dataKey="ma5"  stroke={CHART_COLORS.ma5}  strokeWidth={1} dot={false} isAnimationActive={false} connectNulls />
+            <Line type="monotone" dataKey="ma20" stroke={CHART_COLORS.ma20} strokeWidth={1} dot={false} isAnimationActive={false} connectNulls />
+            <Line type="monotone" dataKey="ma60" stroke={CHART_COLORS.ma60} strokeWidth={1} dot={false} isAnimationActive={false} connectNulls />
+
+            {showClose && (
+              <Line
+                type="monotone"
+                dataKey="close"
+                className="stock-close"
+                stroke="var(--color-primary)"
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive={false}
+              />
+            )}
 
             {/* 벤치마크 라인 — 회색 점선 (데이터 있을 때만) */}
             {hasBenchmarkData && (
               <Line
                 type="monotone"
                 dataKey="benchmark"
+                className="stock-benchmark"
                 stroke={CHART_COLORS.benchmark}
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
                 dot={false}
-                animationDuration={600}
+                isAnimationActive={false}
                 connectNulls
               />
             )}
@@ -793,7 +802,7 @@ function ChartSection({
       </div>
 
       {/* 거래량 패널 */}
-      <div className="h-16 mt-1">
+      <div className="h-16 mt-1" role="group" aria-label="거래량 차트">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ left: 0, right: 0 }}>
             <XAxis dataKey="date" hide />
@@ -802,7 +811,7 @@ function ChartSection({
               content={<CandleTooltip currencySymbol={currencySymbol} />}
               cursor={{ stroke: CHART_COLORS.cursor, strokeWidth: 1, strokeDasharray: "4 4" }}
             />
-            <Bar dataKey="volume" isAnimationActive={false} maxBarSize={10} radius={[1, 1, 0, 0]}>
+            <Bar dataKey="volume" minPointSize={minVolumePixels} isAnimationActive={false} maxBarSize={10} radius={[1, 1, 0, 0]}>
               {data.map((entry, i) => (
                 <Cell key={i} fill={entry.isUp ? CHART_COLORS.upAlpha : CHART_COLORS.downAlpha} />
               ))}
