@@ -60,6 +60,15 @@ test("actual account lifecycle stays isolated from simulation requests", async (
   });
   await page.goto("/portfolio");
   await expect(page.getByTestId("investment-screen")).toBeVisible();
+  await expect(page.getByText("실제 계정 · 미연동")).toBeVisible();
+  await expect(page.getByRole("button", { name: "실제 계정 추가", exact: true })).toHaveCount(1);
+  const firstAccount = page.getByRole("button", { name: "첫 실제 계정 만들기" });
+  await firstAccount.click();
+  await expect(page.getByLabel("계정 이름")).toBeVisible();
+  await page.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(firstAccount).toBeFocused();
+  expect(simulationRequests).toEqual([]);
+  expect(writes).toEqual([]);
   await page.getByRole("button", { name: "실제 계정 추가" }).click();
   await page.getByLabel("계정 이름").fill("실제 계정 A");
   await page.getByLabel("증권사 메모 (선택)").fill("");
@@ -106,6 +115,8 @@ test("actual list failure preserves simulation entry", async ({ page }, testInfo
   });
   await page.goto("/portfolio");
   await expect(page.getByRole("alert")).toContainText("실제 계정 목록을 불러오지 못했습니다");
+  await expect(page.getByText("실제 계정 · 미연동")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "첫 실제 계정 만들기" })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("actual-list-error-mobile.png"), fullPage: true });
   await page.getByRole("button", { name: "가상 포트폴리오" }).click();
   await expect(page.getByTestId("portfolio-screen")).toBeVisible();
