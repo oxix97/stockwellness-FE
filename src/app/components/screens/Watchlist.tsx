@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { formatKoreanDate } from "@/utils/format";
 import { Plus, ChevronDown, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { toast } from "sonner";
@@ -28,10 +29,14 @@ export function Watchlist() {
   const stocks = itemsQuery.data?.items ?? [];
   const activeGroupName = groups.data?.find((g) => g.id === activeGroup)?.name ?? "관심 그룹";
 
-  const lastUpdatedAt = useMemo(() => {
-    if (!itemsQuery.dataUpdatedAt) return null;
-    return new Date(itemsQuery.dataUpdatedAt);
-  }, [itemsQuery.dataUpdatedAt]);
+  const eodDate = formatKoreanDate(itemsQuery.data?.asOfDate) ?? formatKoreanDate(itemsQuery.data?.baseDate);
+  const fetchedAt = itemsQuery.dataUpdatedAt
+    ? new Date(itemsQuery.dataUpdatedAt).toLocaleTimeString("ko-KR", {
+        timeZone: "Asia/Seoul",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
 
   const handleCreateGroup = (name: string) => {
     createGroup.mutate(name, {
@@ -91,8 +96,8 @@ export function Watchlist() {
         />
       </div>
 
-      <div className="page-shell page-content grid gap-6 pt-6 lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+      <div className="page-shell page-content grid grid-cols-1 gap-6 pt-6 lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start">
           <div className="hidden rounded-[28px] border border-border bg-card p-4 shadow-[0_18px_36px_-30px_rgba(15,23,42,0.35)] lg:block">
             <div className="mb-4 flex items-center justify-between">
               <div>
@@ -122,23 +127,22 @@ export function Watchlist() {
             </div>
           </div>
 
-          {lastUpdatedAt && stocks.length > 0 && (
+          {stocks.length > 0 && (
             <div className="rounded-[var(--mobile-card-radius)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground shadow-[0_18px_36px_-30px_rgba(15,23,42,0.35)] md:rounded-[28px] md:py-4">
-              마지막 업데이트:{" "}
-              {lastUpdatedAt.toLocaleTimeString("ko-KR", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              {eodDate
+                ? `${eodDate} 종가 기준`
+                : `종가(EOD) 기준${fetchedAt ? ` · 조회 시각 ${fetchedAt}` : ""}`}
             </div>
           )}
         </aside>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Section
             title="오늘 체크할 종목"
             subtitle="AI 코멘트와 RSI 신호를 함께 보면서 확장형 카드로 관리합니다."
             icon={Sparkles}
-            className="px-0 pt-0"
+            inset="none"
+            className="pt-0"
           >
             <div className="px-0">
               {itemsQuery.isLoading ? (
