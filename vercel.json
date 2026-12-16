@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://stockwellness.duckdns.org/api/:path*"
+    },
+    {
+      "source": "/oauth2/:path*",
+      "destination": "https://stockwellness.duckdns.org/oauth2/:path*"
+    },
+    {
+      "source": "/login/oauth2/:path*",
+      "destination": "https://stockwellness.duckdns.org/login/oauth2/:path*"
+    },
+    {
+      "source": "/((?!api/|api$|oauth2/|oauth2$|login/oauth2/|login/oauth2$|assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -57,13 +57,17 @@ export default defineConfig(({ mode }) => {
       hmr: {
         overlay: true, // 에러 발생 시 화면에 오버레이 표시
       },
-      // 백엔드 API 프록시 설정
+      // 백엔드 API 및 OAuth2 프록시 설정
       proxy: {
         '/api': {
           target: env.VITE_API_BASE_URL || 'http://localhost:8080',
           changeOrigin: true,
         },
         '/oauth2': {
+          target: env.VITE_API_BASE_URL || 'http://localhost:8080',
+          changeOrigin: true,
+        },
+        '/login/oauth2': {
           target: env.VITE_API_BASE_URL || 'http://localhost:8080',
           changeOrigin: true,
         },
