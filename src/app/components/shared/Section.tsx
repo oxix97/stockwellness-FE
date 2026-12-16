@@ -19,6 +19,8 @@ interface SectionProps {
   href?: string;
   /** 공통 section container layout */
   layout?: "default" | "wide";
+  /** 부모가 이미 page-shell인 경우 none으로 좌우 여백 중복을 방지한다. */
+  inset?: "page" | "none";
 }
 
 /**
@@ -33,12 +35,14 @@ export function Section({
   rightContent,
   href,
   layout = "default",
+  inset = "page",
 }: SectionProps) {
   return (
     <section
       className={cn(
-        "page-shell pb-[var(--section-gap-mobile)] md:pb-10",
-        layout === "default" ? "page-content" : "max-w-[1320px]",
+        "pb-[var(--section-gap-mobile)] md:pb-10",
+        inset === "page" && "page-shell",
+        inset === "page" && (layout === "default" ? "page-content" : "max-w-[1320px]"),
         className
       )}
     >

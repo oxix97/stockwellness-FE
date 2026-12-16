@@ -224,13 +224,13 @@ test('360px 거치식(LUMP_SUM)+KOSPI 차트 툴팁은 11/13·11/17에 일간 TW
 
   // 중간 지점(11/13): 포트폴리오 누적 ▲ 8.4%, KOSPI ▲ 28.6%
   await page.mouse.move(chartBox!.x + chartBox!.width * 0.5, chartBox!.y + chartBox!.height * 0.65);
-  await expect(chart.getByText('Nov 13')).toBeVisible();
+  await expect(chart.getByText('11월 13일')).toBeVisible();
   await expect(chart.getByText(/내 포트폴리오:/)).toContainText('▲ 8.4%');
   await expect(chart.getByText(/KOSPI:/)).toContainText('▲ 28.6%');
 
   // 마지막 지점(11/17): 일간 ▼ 21.7%가 아니라 기간 누적 ▼ 15.2%, KOSPI ▲ 29.0%
   await page.mouse.move(chartBox!.x + chartBox!.width - 36, chartBox!.y + chartBox!.height * 0.65);
-  await expect(chart.getByText('Nov 17')).toBeVisible();
+  await expect(chart.getByText('11월 17일')).toBeVisible();
   await expect(chart.getByText(/내 포트폴리오:/)).toContainText('▼ 15.2%');
   await expect(chart.getByText(/내 포트폴리오:/)).not.toContainText('21.7%');
   await expect(chart.getByText(/KOSPI:/)).toContainText('▲ 29.0%');
@@ -298,7 +298,7 @@ test('390px 적립식(DCA)+KOSDAQ 차트 툴팁은 11/17 복리 누적 수익률
   expect(chartBox).not.toBeNull();
 
   await page.mouse.move(chartBox!.x + chartBox!.width - 36, chartBox!.y + chartBox!.height * 0.65);
-  await expect(chart.getByText('Nov 17')).toBeVisible();
+  await expect(chart.getByText('11월 17일')).toBeVisible();
   await expect(chart.getByText(/내 포트폴리오:/)).toContainText('▼ 15.2%');
   await expect(chart.getByText(/내 포트폴리오:/)).not.toContainText('21.7%');
   await expect(chart.getByText(/내 포트폴리오:/)).not.toContainText('18.1%');
