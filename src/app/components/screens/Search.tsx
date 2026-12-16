@@ -8,6 +8,7 @@ import { Button, Skeleton } from "@/app/components/ui";
 import { ContextHeader, GardenEmptyState, Section, StockLogo, AdUnit } from "@/app/components/shared";
 import { StockSearchResult } from "@/types/api";
 import { injectAds } from "@/utils/array-inject";
+import { isAdSenseEnabled } from "@/config/adsense";
 
 export function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -217,7 +218,10 @@ function SearchResultsList({
   hasNextPage?: boolean;
   isFetchingNextPage: boolean;
 }) {
-  const items = useMemo(() => injectAds(results), [results]);
+  const items = useMemo(
+    () => (isAdSenseEnabled("search-in-feed") ? injectAds(results) : results),
+    [results],
+  );
 
   if (isLoading) {
     return (

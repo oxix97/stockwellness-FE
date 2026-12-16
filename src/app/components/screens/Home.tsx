@@ -10,6 +10,7 @@ import { StockSupplyRankingSection } from "@/app/components/home/StockSupplyRank
 import { SectorRankingSection } from "@/app/components/home/SectorRankingSection";
 import { NewListingsSection } from "@/app/components/home/NewListingsSection";
 import { SectorBottomSheet, SectorData } from "@/app/components/home/SectorBottomSheet";
+import { isAdSenseEnabled } from "@/config/adsense";
 import type { ErrorEnvelope, MarketWeatherMarketType } from "@/types/api";
 
 export function Home() {
@@ -55,9 +56,11 @@ export function Home() {
         <SectorRankingSection onSectorClick={setSelectedSector} />
       </Section>
 
-      <div className="page-shell page-content">
-        <AdUnit type="home-in-feed" className="my-6" />
-      </div>
+      {isAdSenseEnabled("home-in-feed") && (
+        <div className="page-shell page-content">
+          <AdUnit type="home-in-feed" className="my-6" />
+        </div>
+      )}
 
       <StockSupplyRankingSection />
 
