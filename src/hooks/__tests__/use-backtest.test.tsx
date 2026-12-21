@@ -123,6 +123,26 @@ describe("useBacktest", () => {
     });
   });
 
+  it("서버 beta와 primary comparison beta가 null이면 metrics·serverMetrics의 beta를 0이 아닌 null로 둔다", async () => {
+    mockRunBacktest.mockResolvedValue({
+      dailyResults: makeDailyResults(2),
+      primaryBenchmark: "KOSPI",
+      totalReturnRate: 1,
+      alpha: null,
+      beta: null,
+      comparisons: [{ benchmarkCode: "KOSPI", indexName: "KOSPI", totalReturn: 0.5, alpha: null, beta: null, relativeMdd: null }],
+    });
+
+    const { result } = renderHookWithQuery(() => useBacktest());
+    act(() => {
+      result.current.run({ strategy: "LUMP_SUM", amount: 1_000_000, primaryBenchmark: "KOSPI", dividendReinvested: false });
+    });
+
+    await waitFor(() => expect(result.current.metrics).not.toBeNull());
+    expect(result.current.metrics!.beta).toBeNull();
+    expect(result.current.serverMetrics!.beta).toBeNull();
+  });
+
   it("getMetrics — dailyResults 비어있으면 null", async () => {
     mockRunBacktest.mockResolvedValue({ dailyResults: [], totalReturnRate: undefined });
 

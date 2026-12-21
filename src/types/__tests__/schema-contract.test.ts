@@ -4,6 +4,7 @@ import type {
   AnalysisSummaryResponse,
   AuthExchangeRequest,
   BacktestResponse,
+  CorrelationMatrix,
   DiagnosisResponse,
   E2eAttestationResponse,
   PortfolioDiversificationResponse,
@@ -18,6 +19,17 @@ import type {
 } from "@/types/portfolio";
 
 describe("generated OpenAPI contract", () => {
+  it("keeps backtest beta and correlation cells nullable (BE #371)", () => {
+    type RawBacktestData = NonNullable<
+      operations["portfolio-analysis-backtest"]["responses"][200]["content"]["application/json"]["data"]
+    >;
+    expectTypeOf<RawBacktestData["beta"]>().toEqualTypeOf<number | null>();
+    expectTypeOf<NonNullable<RawBacktestData["comparisons"]>[number]["beta"]>().toEqualTypeOf<number | null>();
+    expectTypeOf<BacktestResponse["beta"]>().toEqualTypeOf<number | null>();
+    expectTypeOf<BacktestResponse["comparisons"][number]["beta"]>().toEqualTypeOf<number | null>();
+    expectTypeOf<CorrelationMatrix[string][string]>().toEqualTypeOf<number | null>();
+  });
+
   it("exposes the security and simulation paths through stable operation IDs", () => {
     expectTypeOf<paths["/api/v1/auth/exchange"]["post"]>().toMatchTypeOf<
       operations["auth-exchange"]

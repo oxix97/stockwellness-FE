@@ -144,6 +144,17 @@ describe("portfolioApi", () => {
     expect(result).toEqual(backtest);
   });
 
+  it("getCorrelation — GET /v1/portfolios/:id/analysis/correlation, null 셀을 0으로 바꾸지 않고 그대로 반환", async () => {
+    const matrix = { AAPL: { AAPL: 1, NEW: null }, NEW: { AAPL: null, NEW: 1 } };
+    mockClient.get.mockResolvedValue(matrix);
+
+    const result = await portfolioApi.getCorrelation("1");
+
+    expect(mockClient.get).toHaveBeenCalledWith("/v1/portfolios/1/analysis/correlation");
+    expect(result).toEqual(matrix);
+    expect(result.AAPL.NEW).toBeNull();
+  });
+
   it("getInceptionChart — GET /v1/portfolios/:id/analysis/performance/inception/chart 호출", async () => {
     const chart = { portfolioInceptionDate: "2025-01-01", dailyResults: [], comparisons: [] };
     mockClient.get.mockResolvedValue(chart);
