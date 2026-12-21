@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { waitFor, act } from "@testing-library/react";
 import { renderHookWithQuery, setAuthState, clearAuthState } from "@/test/test-utils";
 import { makeValuation, makeDiversification, makePortfolio, makeRebalancing } from "@/test/fixtures";
-import { usePortfolio, useCreatePortfolio, useCreateSimulatedPortfolio, useUpdatePortfolio, usePortfolioSummary } from "../use-portfolio";
+import { AxiosError, type AxiosResponse } from "axios";
+import { usePortfolio, usePortfolioAdvice, useCreatePortfolio, useCreateSimulatedPortfolio, useUpdatePortfolio, usePortfolioSummary } from "../use-portfolio";
 
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -423,5 +424,58 @@ describe("useUpdatePortfolio", () => {
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+});
+
+function apiError(status: number, code: string, message: string) {
+  return new AxiosError(`Request failed with status code ${status}`, "ERR_BAD_RESPONSE", undefined, undefined, {
+    status,
+    data: { success: false, code, message },
+  } as AxiosResponse);
+}
+
+describe("usePortfolioAdvice 오류 계약", () => {
+  const advice = { action: "유지", content: "분산 상태가 양호합니다.", createdAt: "2026-12-21T09:00:00+09:00" };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setAuthState({ portfolioId: "1" });
+  });
+
+  afterEach(() => {
+    clearAuthState();
+  });
+
+  it("advice/latest 404 G003(조언 없음)이면 새 조언을 생성해 반환한다", async () => {
+    mockPortfolioApi.getAdvice.mockRejectedValueOnce(apiError(404, "G003", "요청한 리소스를 찾을 수 없습니다."));
+    mockPortfolioApi.createAdvice.mockResolvedValueOnce(advice);
+
+    const { result } = renderHookWithQuery(() => usePortfolioAdvice());
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toEqual(advice);
+    expect(mockPortfolioApi.createAdvice).toHaveBeenCalledWith("1");
+  });
+
+  it("404 G003 뒤 생성이 503 P007(기능 비활성화)이면 재시도 없이 오류 상태로 끝난다", async () => {
+    mockPortfolioApi.getAdvice.mockRejectedValue(apiError(404, "G003", "요청한 리소스를 찾을 수 없습니다."));
+    mockPortfolioApi.createAdvice.mockRejectedValue(apiError(503, "P007", "현재 AI 조언 기능이 비활성화되어 있습니다."));
+
+    const { result } = renderHookWithQuery(() => usePortfolioAdvice());
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect((result.current.error as AxiosError).response?.status).toBe(503);
+    expect(mockPortfolioApi.getAdvice).toHaveBeenCalledTimes(1);
+    expect(mockPortfolioApi.createAdvice).toHaveBeenCalledTimes(1);
+  });
+
+  it("코드만 P007인 응답도 기능 비활성화로 보고 재시도하지 않는다", async () => {
+    mockPortfolioApi.getAdvice.mockRejectedValue(apiError(500, "P007", "현재 AI 조언 기능이 비활성화되어 있습니다."));
+
+    const { result } = renderHookWithQuery(() => usePortfolioAdvice());
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(mockPortfolioApi.getAdvice).toHaveBeenCalledTimes(1);
+    expect(mockPortfolioApi.createAdvice).not.toHaveBeenCalled();
   });
 });

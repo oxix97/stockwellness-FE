@@ -34,7 +34,8 @@ import {
 } from "@/app/components/portfolio/rebalancing-status";
 import { PortfolioItemResponse, RebalancingItem, ValuationStatus } from "@/types/api";
 import { calculateHealthBadge, calculateInvestorType } from "@/utils/calculate";
-import { formatCurrency, formatKoreanDate } from "@/utils/format";
+import { formatCurrency, formatKoreanDate, formatNullableMetric } from "@/utils/format";
+import { ADVICE_UNAVAILABLE_MESSAGE, isAdviceUnavailableError } from "@/utils/advice-error";
 
 const PERFORMANCE_OPTIONS = ["1M", "3M", "6M", "1Y"] as const;
 type PerformancePeriod = (typeof PERFORMANCE_OPTIONS)[number];
@@ -164,7 +165,10 @@ function PortfolioContent({ onCreatePortfolio }: { onCreatePortfolio: () => void
 
   const symbolNames = Object.fromEntries(holdings.map((item) => [item.symbol, item.name || item.symbol]));
 
-  const adviceSummary = getAdviceSummary(adviceQuery.data?.content);
+  const adviceUnavailable = !adviceQuery.data && isAdviceUnavailableError(adviceQuery.error);
+  const adviceSummary = adviceUnavailable
+    ? ADVICE_UNAVAILABLE_MESSAGE
+    : getAdviceSummary(adviceQuery.data?.content);
   const rebalancingCard = getRebalancingSummaryCard({
     rebalancingUnavailable,
     rebalancingZeroTotal,
@@ -185,7 +189,7 @@ function PortfolioContent({ onCreatePortfolio }: { onCreatePortfolio: () => void
       key: "rebalancing" as const,
       icon: BrainCircuit,
       title: "AI 진단",
-      value: adviceQuery.data?.action ?? "최신 분석 확인",
+      value: adviceUnavailable ? "준비 중" : adviceQuery.data?.action ?? "최신 분석 확인",
       description: adviceSummary,
       tone: "bg-card border-border md:bg-accent/70 md:border-primary/15 dark:bg-card dark:border-border",
     },
@@ -259,12 +263,12 @@ function PortfolioContent({ onCreatePortfolio }: { onCreatePortfolio: () => void
             <HeroMetric label="건강 점수" value={score !== undefined ? `${score.toFixed(0)}점` : "—"} accent />
             <HeroMetric
               label="Sharpe"
-              value={formatNullableNumber(valuation?.sharpeRatio, 2)}
+              value={formatNullableMetric(valuation?.sharpeRatio, 2)}
               ariaLabel={Number.isFinite(valuation?.sharpeRatio) ? undefined : "Sharpe 미산출"}
             />
             <HeroMetric
               label="MDD"
-              value={formatNullablePercent(drawdown, 1)}
+              value={formatNullableMetric(drawdown, 1, "%")}
               ariaLabel={Number.isFinite(drawdown) ? undefined : "MDD 미산출"}
             />
           </div>
@@ -482,18 +486,6 @@ function formatEodDate(date: string | null | undefined): string | null {
   if (!date) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   return match ? `${match[1]}.${match[2]}.${match[3]}` : date.replace(/-/g, ".");
-}
-
-function formatNullableNumber(value: number | null | undefined, fractionDigits: number): string {
-  if (value == null || !Number.isFinite(value)) return "—";
-  const normalized = value === 0 ? 0 : value;
-  return normalized.toFixed(fractionDigits);
-}
-
-function formatNullablePercent(value: number | null | undefined, fractionDigits: number): string {
-  if (value == null || !Number.isFinite(value)) return "—";
-  const normalized = value === 0 ? 0 : value;
-  return `${normalized.toFixed(fractionDigits)}%`;
 }
 
 function NullableSignedValue({

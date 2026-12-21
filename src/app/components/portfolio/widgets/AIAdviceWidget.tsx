@@ -3,14 +3,8 @@ import { Skeleton } from "@/app/components/ui";
 import { Sparkles, RefreshCcw, BrainCircuit } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { toast } from "sonner";
-import { isAxiosError } from "axios";
 import { formatKstDateTime } from "@/utils/format";
-
-const ADVICE_UNAVAILABLE_MESSAGE = "현재 AI 조언 기능을 사용할 수 없어요. 준비가 끝나면 다시 이용할 수 있습니다.";
-
-/** BE P007: AI 조언 기능 비활성화 (HTTP 503) */
-const isAdviceUnavailableError = (error: unknown): boolean =>
-  isAxiosError(error) && (error.response?.status === 503 || error.response?.data?.code === "P007");
+import { ADVICE_UNAVAILABLE_MESSAGE, isAdviceUnavailableError } from "@/utils/advice-error";
 
 export function AIAdviceWidget() {
   const { data: advice, isLoading, isError, error } = usePortfolioAdvice();

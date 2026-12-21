@@ -1,0 +1,19 @@
+openapi: 3.0.1
+info:
+  title: drift fixture
+  version: 1.0.0
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mdd]
+                properties:
+                  mdd:
+                    type: number

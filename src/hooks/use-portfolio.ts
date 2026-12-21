@@ -8,6 +8,7 @@ import {
 } from "@/hooks/query-cache";
 import { useAuthStore } from "@/store/auth";
 import { useInvestmentSelection } from "@/store/investment-selection";
+import { isAdviceNotFoundError, isAdviceUnavailableError } from "@/utils/advice-error";
 import {
   CreatePortfolioRequest,
   CreateSimulatedPortfolioRequest,
@@ -230,7 +231,7 @@ export function usePortfolioAdvice() {
       try {
         return await portfolioApi.getAdvice(portfolioId!);
       } catch (error) {
-        if (!isAxiosError(error) || error.response?.status !== 404) {
+        if (!isAdviceNotFoundError(error)) {
           throw error;
         }
 
@@ -242,8 +243,7 @@ export function usePortfolioAdvice() {
     enabled: !!portfolioId,
     staleTime: 1000 * 60 * 5,
     // AI 조언 기능 비활성화(503, P007)는 재시도해도 의미가 없다.
-    retry: (failureCount, error) =>
-      !(isAxiosError(error) && error.response?.status === 503) && failureCount < 1,
+    retry: (failureCount, error) => !isAdviceUnavailableError(error) && failureCount < 1,
   });
 }
 

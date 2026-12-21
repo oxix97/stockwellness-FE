@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { AxiosError, type AxiosResponse } from "axios";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { renderWithQuery, clearAuthState, setAuthState } from "@/test/test-utils";
@@ -494,6 +495,26 @@ describe("Portfolio valuation states", () => {
     expect(screen.getAllByText("수량 계산 불가").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/비중 확대/)).not.toBeInTheDocument();
     expect(screen.queryByText(/매수/)).not.toBeInTheDocument();
+  });
+
+  it("AI 조언 503 P007이면 AI 진단 카드에 준비 중 상태를 보여주고 원시 오류를 노출하지 않는다", () => {
+    mockUsePortfolioAdvice.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new AxiosError("Request failed with status code 503", "ERR_BAD_RESPONSE", undefined, undefined, {
+        status: 503,
+        data: { success: false, code: "P007", message: "현재 AI 조언 기능이 비활성화되어 있습니다." },
+      } as AxiosResponse),
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof usePortfolioAdvice>);
+
+    renderPortfolio();
+
+    expect(screen.getAllByText("준비 중").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/AI 조언 기능을 사용할 수 없어요/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("최신 분석 확인")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Request failed|P007|비활성화되어 있습니다/)).not.toBeInTheDocument();
   });
 
   it("포트폴리오 시작일에는 연도를 포함한다", () => {
