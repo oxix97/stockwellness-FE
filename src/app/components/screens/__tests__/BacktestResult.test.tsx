@@ -270,6 +270,35 @@ describe("buildBacktestChartData", () => {
   });
 });
 
+function defaultBacktestState() {
+  return {
+    run: mockRun,
+    data: makeResponse(),
+    isLoading: false,
+    isError: false,
+    errorCode: null,
+    metrics: {
+      totalReturn: 10,
+      benchmarkReturn: 5,
+      outperformance: 2,
+      finalValue: 1_100_000,
+      mdd: -2,
+      relativeMdd: -1,
+      sharpeRatio: 1.2,
+      sortinoRatio: null,
+      cagr: null,
+      xirr: 8.5,
+      timeWeightedReturnRate: 9,
+      beta: 0.9 as number | null,
+      alpha: 2,
+      recoveryPeriod: null,
+    },
+    serverMetrics: null,
+    comparison: makeResponse().comparisons[0],
+    aiComment: null,
+  };
+}
+
 describe("BacktestResult", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -282,32 +311,7 @@ describe("BacktestResult", () => {
       dividendReinvested: true,
       weights: { "005930": 100 },
     };
-    mockUseBacktest.mockReturnValue({
-      run: mockRun,
-      data: makeResponse(),
-      isLoading: false,
-      isError: false,
-      errorCode: null,
-      metrics: {
-        totalReturn: 10,
-        benchmarkReturn: 5,
-        outperformance: 2,
-        finalValue: 1_100_000,
-        mdd: -2,
-        relativeMdd: -1,
-        sharpeRatio: 1.2,
-        sortinoRatio: null,
-        cagr: null,
-        xirr: 8.5,
-        timeWeightedReturnRate: 9,
-        beta: 0.9,
-        alpha: 2,
-        recoveryPeriod: null,
-      },
-      serverMetrics: null,
-      comparison: makeResponse().comparisons[0],
-      aiComment: null,
-    });
+    mockUseBacktest.mockReturnValue(defaultBacktestState());
   });
 
   it("DCA는 XIRR을 표시하고 null 지표를 0으로 바꾸지 않는다", () => {
@@ -317,6 +321,21 @@ describe("BacktestResult", () => {
     expect(screen.queryByText("CAGR")).not.toBeInTheDocument();
     expect(screen.getAllByText("데이터 없음").length).toBeGreaterThan(0);
     expect(screen.getAllByText("S&P500").length).toBeGreaterThan(0);
+  });
+
+  it("Beta가 null이면 시장 민감도 카드에 '데이터 없음'을 표시하고 0.00을 그리지 않는다", () => {
+    const base = defaultBacktestState();
+    mockUseBacktest.mockReturnValue({
+      ...base,
+      data: makeResponse({ beta: null, comparisons: [{ ...makeResponse().comparisons[0], beta: null }] }),
+      metrics: { ...base.metrics, beta: null },
+    });
+
+    renderWithQuery(<BacktestResult />);
+
+    const card = screen.getByText("시장 민감도").parentElement!;
+    expect(within(card).getByText("데이터 없음")).toBeInTheDocument();
+    expect(within(card).queryByText("0.00")).not.toBeInTheDocument();
   });
 
   it("S002는 EOD 데이터 안내와 설정 변경 CTA를 제공한다", () => {
@@ -400,16 +419,16 @@ describe("BacktestResult", () => {
     renderWithQuery(<BacktestResult />);
 
     const day0Tooltip = screen.getByTestId("chart-tooltip-point-2025-11-18");
-    expect(within(day0Tooltip).getByText("Nov 18")).toBeInTheDocument();
+    expect(within(day0Tooltip).getByText("11월 18일")).toBeInTheDocument();
     expect(within(day0Tooltip).getAllByLabelText("보합 0.00%")).toHaveLength(2);
 
     const nov13Tooltip = screen.getByTestId("chart-tooltip-point-2026-11-13");
-    expect(within(nov13Tooltip).getByText("Nov 13")).toBeInTheDocument();
+    expect(within(nov13Tooltip).getByText("11월 13일")).toBeInTheDocument();
     expect(within(nov13Tooltip).getByText(/내 포트폴리오:/)).toHaveTextContent("내 포트폴리오: ▲ 8.4%");
     expect(within(nov13Tooltip).getByText(/KOSPI:/)).toHaveTextContent("KOSPI: ▲ 28.6%");
 
     const nov17Tooltip = screen.getByTestId("chart-tooltip-point-2026-11-17");
-    expect(within(nov17Tooltip).getByText("Nov 17")).toBeInTheDocument();
+    expect(within(nov17Tooltip).getByText("11월 17일")).toBeInTheDocument();
     expect(within(nov17Tooltip).getByText(/내 포트폴리오:/)).toHaveTextContent("내 포트폴리오: ▼ 15.2%");
     expect(within(nov17Tooltip).getByText(/내 포트폴리오:/)).not.toHaveTextContent("21.7%");
     expect(within(nov17Tooltip).getByLabelText("하락 ▼ 15.2%")).toHaveClass("text-down");
@@ -491,7 +510,7 @@ describe("BacktestResult", () => {
     renderWithQuery(<BacktestResult />);
 
     const nov17Tooltip = screen.getByTestId("chart-tooltip-point-2026-11-17");
-    expect(within(nov17Tooltip).getByText("Nov 17")).toBeInTheDocument();
+    expect(within(nov17Tooltip).getByText("11월 17일")).toBeInTheDocument();
     expect(within(nov17Tooltip).getByText(/내 포트폴리오:/)).toHaveTextContent("내 포트폴리오: ▼ 15.2%");
     expect(within(nov17Tooltip).getByText(/KOSDAQ:/)).toHaveTextContent("KOSDAQ: ▼ 21.9%");
     expect(within(nov17Tooltip).getByLabelText("하락 ▼ 21.9%")).toHaveClass("text-down");

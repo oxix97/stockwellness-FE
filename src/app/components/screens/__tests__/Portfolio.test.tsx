@@ -1,8 +1,10 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { AxiosError, type AxiosResponse } from "axios";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { renderWithQuery, clearAuthState, setAuthState } from "@/test/test-utils";
 import { makeDiversification, makeRebalancing, makeRebalancingItem, makeValuation, makePortfolio } from "@/test/fixtures";
+import { usePortfolioSimulation } from "@/hooks/use-backtest";
 import { Portfolio } from "../Portfolio";
 import type { PortfolioResponse, PortfolioValuationResponse } from "@/types/api";
 
@@ -495,6 +497,42 @@ describe("Portfolio valuation states", () => {
     expect(screen.queryByText(/매수/)).not.toBeInTheDocument();
   });
 
+  it("AI 조언 503 P007이면 AI 진단 카드에 준비 중 상태를 보여주고 원시 오류를 노출하지 않는다", () => {
+    mockUsePortfolioAdvice.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new AxiosError("Request failed with status code 503", "ERR_BAD_RESPONSE", undefined, undefined, {
+        status: 503,
+        data: { success: false, code: "P007", message: "현재 AI 조언 기능이 비활성화되어 있습니다." },
+      } as AxiosResponse),
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof usePortfolioAdvice>);
+
+    renderPortfolio();
+
+    expect(screen.getAllByText("준비 중").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/AI 조언 기능을 사용할 수 없어요/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("최신 분석 확인")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Request failed|P007|비활성화되어 있습니다/)).not.toBeInTheDocument();
+  });
+
+  it("포트폴리오 시작일에는 연도를 포함한다", () => {
+    vi.mocked(usePortfolioSimulation).mockReturnValueOnce({
+      data: { portfolioInceptionDate: "2026-04-20", daysElapsed: 240, comparisons: [], dailyResults: [] },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof usePortfolioSimulation>);
+    renderPortfolio();
+    expect(screen.getByText("시작일: 2026.04.20 (D+240)")).toBeInTheDocument();
+  });
+
+  it.each([15.5, -15.5])("MDD %s 퍼센트포인트는 재환산 없이 음수 낙폭으로 표시한다", (mdd) => {
+    installDefaultMocks(makeValuation({ mdd }));
+    renderPortfolio();
+    expect(screen.getByText("-15.5%")).toBeInTheDocument();
+  });
+
   it("MDD·Sharpe의 명시적 null 및 생략은 '—'로, 실제 0과 음수는 숫자 포맷으로 구분해 표시한다", () => {
     installDefaultMocks(
       makeValuation({
@@ -503,8 +541,15 @@ describe("Portfolio valuation states", () => {
       }),
     );
 
+    const health = defaultHealth();
+    mockUsePortfolioHealth.mockReturnValue({
+      ...health, data: { ...health.data, mdd: -0.15, sharpeRatio: 1.2 },
+    } as unknown as ReturnType<typeof usePortfolioHealth>);
+
     const { rerender } = renderPortfolio();
 
+    expect(screen.getByRole("group", { name: "MDD 미산출" })).toHaveTextContent("—");
+    expect(screen.getByRole("group", { name: "Sharpe 미산출" })).toHaveTextContent("—");
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText("0.0%")).not.toBeInTheDocument();
     expect(screen.queryByText("0.00")).not.toBeInTheDocument();
@@ -537,6 +582,7 @@ describe("Portfolio valuation states", () => {
       </MemoryRouter>,
     );
 
+    expect(screen.queryByLabelText(/미산출/)).not.toBeInTheDocument();
     expect(screen.getByText("0.0%")).toBeInTheDocument();
     expect(screen.getByText("0.00")).toBeInTheDocument();
 

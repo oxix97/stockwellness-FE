@@ -21,7 +21,7 @@ import { useAuthStore } from "@/store/auth";
 import { calculateInvestorType } from "@/utils/calculate";
 import { getTrendClassName } from "@/utils/trend";
 import { SignedValueLabel } from "@/app/components/shared/label/SignedValueLabel";
-import { formatDate } from "@/utils/format";
+import { formatKoreanDate } from "@/utils/format";
 
 export function More() {
   const navigate = useNavigate();
@@ -89,11 +89,7 @@ export function More() {
             <div className="grid grid-cols-2 gap-2 min-[408px]:grid-cols-3 min-[408px]:[&>*:last-child]:col-span-1 [&>*:last-child]:col-span-2">
               <MetricTile
                 label="가입일"
-                value={
-                  isLoggedIn && joinedDate
-                    ? formatDate(joinedDate)
-                    : "—"
-                }
+                value={isLoggedIn ? formatKoreanDate(joinedDate) ?? "—" : "—"}
               />
               <MetricTile label="보유 종목" value={isLoggedIn ? `${holdings?.items?.length ?? 0}개` : "—"} />
               <MetricTile
@@ -118,7 +114,7 @@ export function More() {
 
       <div className="page-shell page-content space-y-6 pt-5">
           {isLoggedIn && (
-            <Section title="계정 설정" subtitle="프로필과 알림 관련 설정을 관리합니다." icon={User} className="px-0 pb-0">
+            <Section title="계정 설정" subtitle="프로필과 알림 관련 설정을 관리합니다." icon={User} inset="none" className="pb-0">
               <div className="overflow-hidden rounded-[28px] border border-border bg-card shadow-[0_18px_36px_-30px_rgba(15,23,42,0.35)]">
                 <MenuItem icon={User} title="닉네임 변경" description="앱 전역에서 보이는 나의 표시 이름을 수정합니다." onClick={() => setShowNicknameModal(true)} />
                 <MenuItem icon={Bell} title="알림 설정" description="리밸런싱, 관심 종목, 이벤트 알림을 관리합니다." onClick={() => navigate("/more/notifications")} isLast />
@@ -126,7 +122,7 @@ export function More() {
             </Section>
           )}
 
-          <Section title="테마 설정" subtitle="앱 전체 색상 모드를 전환합니다." icon={Palette} className="px-0 pb-0">
+          <Section title="테마 설정" subtitle="앱 전체 색상 모드를 전환합니다." icon={Palette} inset="none" className="pb-0">
             <Sheet>
               <SheetTrigger asChild>
                 <div className="overflow-hidden rounded-[28px] border border-border bg-card shadow-[0_18px_36px_-30px_rgba(15,23,42,0.35)]">
@@ -158,7 +154,7 @@ export function More() {
           </Section>
 
           {isLoggedIn && (
-            <Section title="계정" subtitle="로그아웃 및 탈퇴 관련 동작입니다." icon={LogOut} className="px-0">
+            <Section title="계정" subtitle="로그아웃 및 탈퇴 관련 동작입니다." icon={LogOut} inset="none">
               <div className="overflow-hidden rounded-[28px] border border-border bg-card shadow-[0_18px_36px_-30px_rgba(15,23,42,0.35)]">
                 <MenuItem icon={LogOut} title="로그아웃" description="현재 계정 세션을 종료하고 로그인 화면으로 돌아갑니다." onClick={handleLogout} />
                 <AlertDialog>

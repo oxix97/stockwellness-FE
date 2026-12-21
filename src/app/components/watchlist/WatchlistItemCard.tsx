@@ -16,17 +16,21 @@ interface WatchlistItemCardProps {
   onToggleExpand: () => void;
 }
 
-type RsiStatus = "OVERBOUGHT" | "OVERSOLD" | "NEUTRAL" | string;
-
-/** RSI 상태 → 뱃지 스타일 */
-function getRsiBadgeStyle(status: RsiStatus) {
-  switch (status) {
+/** 수치와 상태가 모두 유효할 때만 판단을 표시한다. */
+function getRsiBadgeStyle(status: string | null | undefined, rsi: number | null | undefined) {
+  const key = Number.isFinite(rsi) ? status?.trim().toUpperCase() : undefined;
+  switch (key) {
+    case "과매수":
     case "OVERBOUGHT":
       return { className: "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-500/12 dark:border-amber-400/20 dark:text-amber-200", label: "과매수" };
+    case "과매도":
     case "OVERSOLD":
       return { className: "bg-green-50 border-green-200 text-green-700 dark:bg-emerald-500/12 dark:border-emerald-400/20 dark:text-emerald-200", label: "과매도" };
-    default:
+    case "중립":
+    case "NEUTRAL":
       return { className: "bg-gray-100 border-gray-200 text-gray-600 dark:bg-secondary dark:border-border dark:text-muted-foreground", label: "중립" };
+    default:
+      return { className: "bg-muted/60 border-border text-muted-foreground", label: "RSI 없음" };
   }
 }
 
@@ -53,8 +57,7 @@ export function WatchlistItemCard({
   const deleteOpacity = useTransform(dragX, [-80, -20], [1, 0]);
   const SWIPE_THRESHOLD = -72;
 
-  // const isUp = stock.fluctuationRate !== null && stock.fluctuationRate >= 0;
-  const rsiStyle = getRsiBadgeStyle(stock.rsiStatus);
+  const rsiStyle = getRsiBadgeStyle(stock.rsiStatus, stock.rsi);
 
   /** 메모 저장 타이머 클린업 (BLOCKER) */
   useEffect(() => {
@@ -123,7 +126,7 @@ export function WatchlistItemCard({
         className="bg-card"
       >
         {/* 기본 행 — 높이 72px 고정 */}
-        <button onClick={onToggleExpand} className="w-full px-4 py-4 text-left">
+        <button onClick={onToggleExpand} className="block w-full min-w-0 px-4 py-4 text-left">
           {/* 로고 + 종목 정보 */}
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -139,13 +142,9 @@ export function WatchlistItemCard({
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-sm font-semibold text-foreground">{stock.name}</p>
-                  {stock.rsiStatus && (
-                    <span
-                      className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${rsiStyle.className}`}
-                    >
-                      {rsiStyle.label}
-                    </span>
-                  )}
+                  <span className={`shrink-0 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${rsiStyle.className}`}>
+                    {rsiStyle.label}
+                  </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">{stock.ticker}</p>
               </div>
@@ -174,7 +173,7 @@ export function WatchlistItemCard({
                 {stock.aiInsight || "아직 AI 요약이 없습니다. 메모와 함께 관찰하세요."}
               </p>
             </div>
-            <span className="rounded-full border border-border/60 bg-card px-2 py-1 text-[10px] font-semibold text-muted-foreground min-[408px]:text-[11px]">
+            <span className="shrink-0 whitespace-nowrap rounded-full border border-border/60 bg-card px-2.5 py-1 text-[10px] font-semibold text-muted-foreground min-[408px]:text-[11px]">
               {isExpanded ? "열림" : "탭해 확장"}
             </span>
           </div>

@@ -38,6 +38,11 @@ export function Investment() {
     setSelection(normalized);
     if (memberId) save(memberId, normalized);
   };
+  const openCreateAccount = (trigger: HTMLButtonElement) => {
+    returnFocusRef.current = trigger;
+    setEditing(undefined);
+    setEditorOpen(true);
+  };
   const onSaved = (account: Account) => {
     if (!memberId) return;
     choose({ type: "ACTUAL", id: account.accountId });
@@ -59,8 +64,8 @@ export function Investment() {
   const isSimulation = selection?.type === "SIMULATION";
 
   return <main data-testid="investment-screen" className="min-h-full pb-10">
-    <AccountSwitcher accounts={accounts.data ?? []} selection={selection} onSelect={choose}
-      onCreate={(trigger) => { returnFocusRef.current = trigger; setEditing(undefined); setEditorOpen(true); }}
+    <AccountSwitcher accounts={accounts.data ?? []} accountsLoaded={accounts.isSuccess} selection={selection} onSelect={choose}
+      onCreate={openCreateAccount}
       onRename={(account, trigger) => { returnFocusRef.current = trigger; setEditing(account); setEditorOpen(true); }}
       onCreateSimulation={() => setSimulationWizardOpen(true)}
       hasSimulation={!!legacyPortfolioId} />
@@ -69,7 +74,9 @@ export function Investment() {
     {!isSimulation && accounts.isError && <div role="alert" className="page-shell page-content py-6"><p>실제 계정 목록을 불러오지 못했습니다.</p><Button className="mt-3" onClick={() => void accounts.refetch()}>다시 시도</Button></div>}
     {!isSimulation && !accounts.isError && selection?.type === "ACTUAL" && detail.isLoading && <div role="status" className="page-shell page-content py-8 text-sm text-muted-foreground">계정 정보 확인 중…</div>}
     {!isSimulation && !accounts.isError && selection?.type === "ACTUAL" && detail.isError && (detail.error as { response?: { status?: number } })?.response?.status !== 404 && <div role="alert" className="page-shell page-content py-6"><p>계정 정보를 확인하지 못했습니다.</p><Button className="mt-3" onClick={() => void detail.refetch()}>다시 시도</Button></div>}
-    {!isSimulation && !accounts.isError && selection?.type !== "ACTUAL" && <ActualInvestment />}
+    {!selection && accounts.isSuccess && (
+      <ActualInvestment onCreateAccount={accounts.data.length === 0 ? openCreateAccount : undefined} />
+    )}
     {!isSimulation && !accounts.isError && selection?.type === "ACTUAL" && !detail.isError && !detail.isLoading && <ActualInvestment account={selectedAccount} />}
     <ActualAccountSheet open={editorOpen} onOpenChange={setEditorOpen} account={editing} returnFocusRef={returnFocusRef} onSaved={(account) => { onSaved(account); setEditing(undefined); }} />
     {simulationWizardOpen && <PortfolioWizard onClose={() => setSimulationWizardOpen(false)} />}

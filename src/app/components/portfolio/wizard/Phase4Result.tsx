@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { usePortfolioAdvice } from "@/hooks/use-portfolio";
+import { ADVICE_UNAVAILABLE_MESSAGE, isAdviceUnavailableError } from "@/utils/advice-error";
 
 interface Props {
   portfolioId: string | null;
@@ -92,6 +93,12 @@ export function Phase4Result({ portfolioId: _portfolioId, asOfDate, onComplete }
             </div>
             {advice.data ? (
               <p className="text-foreground text-sm leading-relaxed">{advice.data.content}</p>
+            ) : advice.isError ? (
+              <p role="status" className="text-muted-foreground text-sm">
+                {isAdviceUnavailableError(advice.error)
+                  ? ADVICE_UNAVAILABLE_MESSAGE
+                  : "AI 진단을 아직 불러오지 못했어요. 포트폴리오 화면에서 다시 확인해 주세요."}
+              </p>
             ) : (
               <p className="text-muted-foreground text-sm">분석 데이터를 불러오는 중...</p>
             )}

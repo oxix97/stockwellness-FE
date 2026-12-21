@@ -562,8 +562,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 백테스팅 전략 검증 오류
-         * @description 백테스팅 전략 검증 오류
+         * 포트폴리오 백테스팅 실행 (거치식 / 정기 적립)
+         * @description 포트폴리오 백테스팅 실행 (거치식 / 정기 적립)
          */
         post: operations["portfolio-analysis-backtest"];
         delete?: never;
@@ -1063,18 +1063,18 @@ export interface components {
                 stockContributions: (Record<string, never> | boolean | string | number)[];
                 /** @description 상세 인사이트 */
                 insight: string;
-                /** @description 초과 수익률 (Alpha) */
-                alpha: number;
+                /** @description 초과 수익률 (Alpha, %p, 미산출 시 null) */
+                alpha: number | null;
                 /** @description 종합 점수 */
                 overallScore: number;
-                /** @description 샤프 지수 */
-                sharpeRatio: number;
+                /** @description 샤프 지수 (미산출 시 null) */
+                sharpeRatio: number | null;
                 /** @description 카테고리별 점수 (Map) */
                 categories: Record<string, never>;
-                /** @description 최대 낙폭 (MDD) */
-                mdd: number;
-                /** @description 벤치마크 대비 추가 하락폭 */
-                relativeMdd: number;
+                /** @description 최대 낙폭 (MDD, %p, 미산출 시 null) */
+                mdd: number | null;
+                /** @description 벤치마크 대비 상대 낙폭 (%p, 미산출 시 null) */
+                relativeMdd: number | null;
             };
             /** @description 성공 여부 */
             success: boolean;
@@ -1243,7 +1243,7 @@ export interface components {
             dividendReinvested?: boolean | null;
             /** @description 사용자 정의 종목별 비중 (미입력 시 현재 포트폴리오 비중 유지) */
             weights?: Record<string, never> | null;
-            /** @description 투자 전략 (LUMP_SUM: 거액 적립, DCA: 정기 적립) */
+            /** @description 투자 전략 (LUMP_SUM: 거치식, DCA: 정기 적립) */
             strategy: string;
             /** @description 리밸런싱 주기 (NONE, MONTHLY, QUARTERLY, YEARLY) */
             rebalancingPeriod?: string | null;
@@ -1479,9 +1479,9 @@ export interface components {
                 /** @description 외부 현금흐름을 제거한 누적 시간가중수익률 */
                 timeWeightedReturnRate: number;
                 /** @description 연평균 복리 수익률 (CAGR) */
-                cagr?: (number | never) | null;
+                cagr?: number | null;
                 /** @description 현금흐름 기준 연환산 수익률 (XIRR) */
-                xirr?: (never | number) | null;
+                xirr?: number | null;
                 /** @description 수익률 표준편차 (변동성) */
                 volatility: number;
                 /** @description 최고 수익을 기록한 해의 수익률 */
@@ -1494,7 +1494,7 @@ export interface components {
                 relativeMdd: number;
                 /** @description 최저 수익을 기록한 해의 수익률 */
                 worstYearRate: number;
-                /** @description AI 엔진이 생성한 백테스트 분석 코멘트 */
+                /** @description 시뮬레이션 수치로 작성한 전략 및 벤치마크 해설 */
                 aiComment?: string | null;
                 /** @description 적용한 금융 계산 방법 */
                 calculationMethod?: string | null;
@@ -1519,15 +1519,15 @@ export interface components {
                     mdd: number;
                     /** @description 지수 대비 해당 포트폴리오의 상대 낙폭 */
                     relativeMdd: number;
-                    /** @description 지수 대비 해당 포트폴리오의 베타 */
-                    beta: number;
+                    /** @description 지수 대비 해당 포트폴리오의 베타 (공통 거래일 일간 수익률이 3개 미만이면 null) */
+                    beta: number | null;
                 }[];
                 /** @description 최장 회복 기간(일) */
                 recoveryPeriod?: number | null;
                 /** @description 위험 대비 수익 지수 (샤프 지수) */
                 sharpeRatio: number;
-                /** @description 시장 지수 변동성 대비 민감도 (Beta) */
-                beta: number;
+                /** @description 시장 지수 변동성 대비 민감도 (Beta). primaryBenchmark와 공통 거래일 일간 수익률이 3개 미만이면 null */
+                beta: number | null;
             };
             /** @description 성공 여부 */
             success: boolean;
@@ -1620,7 +1620,7 @@ export interface components {
             traceId?: string | null;
             /** @description 비즈니스 상세 코드 */
             code: string;
-            /** @description 종목별 상관관계 행렬 데이터 (가변 구조) */
+            /** @description 종목별 상관관계 행렬 Map<종목코드, Map<종목코드, 상관계수|null>>. EOD 종가 일간 수익률(%)의 피어슨 상관계수(scale 4), 대각 1.0000. 두 종목의 공통 거래일 수익률이 3개 미만이면 null */
             data: Record<string, never>;
             /** @description 성공 여부 */
             success: boolean;
@@ -1697,7 +1697,7 @@ export interface components {
             /** @description 비즈니스 상세 코드 */
             code: string;
             data?: {
-                /** @description 생성 일시 */
+                /** @description 생성 일시 (ISO 8601, KST +09:00) */
                 createdAt: string;
                 /** @description 핵심 조언 액션 */
                 action: string;
@@ -3027,6 +3027,15 @@ export interface operations {
                     "application/json": components["schemas"]["api-v1-portfolios-portfolioId-advice-latest421227351"];
                 };
             };
+            /** @description P007 - 현재 AI 조언 기능이 비활성화되어 있습니다. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     "portfolio-diagnose": {
@@ -3245,6 +3254,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["api-v1-portfolios-portfolioId-advice-latest421227351"];
+                };
+            };
+            /** @description G003 - 요청한 리소스를 찾을 수 없습니다. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

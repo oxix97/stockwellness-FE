@@ -3,17 +3,22 @@ import { Skeleton } from "@/app/components/ui";
 import { Sparkles, RefreshCcw, BrainCircuit } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import { toast } from "sonner";
-import { format } from "date-fns";
+import { formatKstDateTime } from "@/utils/format";
+import { ADVICE_UNAVAILABLE_MESSAGE, isAdviceUnavailableError } from "@/utils/advice-error";
 
 export function AIAdviceWidget() {
-  const { data: advice, isLoading, isError } = usePortfolioAdvice();
+  const { data: advice, isLoading, isError, error } = usePortfolioAdvice();
   const createAdviceMutation = useCreateAdvice();
 
   const handleRefresh = async () => {
     try {
       await createAdviceMutation.mutateAsync();
       toast.success("AI 분석이 갱신되었습니다.");
-    } catch {
+    } catch (refreshError) {
+      if (isAdviceUnavailableError(refreshError)) {
+        toast.info(ADVICE_UNAVAILABLE_MESSAGE);
+        return;
+      }
       toast.error("AI 분석 갱신 중 오류가 발생했습니다.");
     }
   };
@@ -27,6 +32,20 @@ export function AIAdviceWidget() {
         </div>
         <Skeleton className="h-24 w-full rounded-xl" />
         <Skeleton className="h-10 w-full rounded-xl" />
+      </div>
+    );
+  }
+
+  if (isError && isAdviceUnavailableError(error)) {
+    return (
+      <div role="status" className="bg-card rounded-2xl p-8 border border-border text-center space-y-4">
+        <div className="bg-muted w-12 h-12 rounded-full flex items-center justify-center mx-auto text-muted-foreground">
+          <BrainCircuit className="h-6 w-6" />
+        </div>
+        <div>
+          <p className="font-bold text-foreground">AI 조언 기능을 준비 중입니다.</p>
+          <p className="text-xs text-muted-foreground mt-1">{ADVICE_UNAVAILABLE_MESSAGE}</p>
+        </div>
       </div>
     );
   }
@@ -83,7 +102,7 @@ export function AIAdviceWidget() {
           <span className="font-bold text-sm">AI 포트폴리오 진단</span>
         </div>
         <span className="relative z-10 text-[10px] text-muted-foreground">
-          업데이트: {format(new Date(advice.createdAt), "yyyy.MM.dd HH:mm")}
+          업데이트: {formatKstDateTime(advice.createdAt) ?? "—"}
         </span>
       </div>
 

@@ -30,3 +30,23 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # BE develop spec과 커밋된 src/types/schema.d.ts가 어긋나면 실패한다.
+  # BE 저장소가 공개라 토큰 없이 읽는다. spec을 읽지 못하면(네트워크 등) 통과로
+  # 간주하지 않고 실패한다. 별도 job이라 build job의 결과와 로컬 오프라인 빌드에는 영향이 없다.
+  api-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check backend OpenAPI drift
+        run: npm run check-api-drift

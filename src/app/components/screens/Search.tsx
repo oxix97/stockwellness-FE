@@ -8,10 +8,12 @@ import { Button, Skeleton } from "@/app/components/ui";
 import { ContextHeader, GardenEmptyState, Section, StockLogo, AdUnit } from "@/app/components/shared";
 import { StockSearchResult } from "@/types/api";
 import { injectAds } from "@/utils/array-inject";
+import { isAdSenseEnabled } from "@/config/adsense";
+import { formatSectorName } from "@/utils/format";
 
 export function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialKeyword = searchParams.get("keyword") || "";
+  const initialKeyword = searchParams.get("keyword") ?? searchParams.get("q") ?? "";
   const initialSectorCode = searchParams.get("sectorCode") || "";
   const initialSectorName = searchParams.get("sectorName") || "";
 
@@ -71,7 +73,7 @@ export function Search() {
                   type="text"
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
-                  placeholder={initialSectorName ? `${initialSectorName} 내 종목 검색` : "종목명 또는 종목코드 검색"}
+                  placeholder={initialSectorName ? `${formatSectorName(initialSectorName)} 내 종목 검색` : "종목명 또는 종목코드 검색"}
                   className="h-13 w-full rounded-[calc(var(--mobile-card-radius)-2px)] border border-border bg-card/90 pl-12 pr-10 text-[15px] font-semibold text-foreground outline-none transition-all focus:border-primary/35 focus:ring-2 focus:ring-primary/20 min-[408px]:h-14 md:rounded-2xl"
                 />
                 {keyword.length > 0 && (
@@ -87,7 +89,7 @@ export function Search() {
                 <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide">
                   <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-card/80 px-3 py-1.5 text-xs font-semibold text-foreground">
                     <Leaf className="h-3.5 w-3.5 text-primary" />
-                    <span>업종: {sectorName || sectorCode}</span>
+                    <span>업종: {formatSectorName(sectorName || sectorCode)}</span>
                     <button onClick={handleClearSector} className="text-muted-foreground">
                       <X className="h-3 w-3" />
                     </button>
@@ -103,7 +105,7 @@ export function Search() {
         {searchMode ? (
           <div className="space-y-6">
             {suggestedPaths.length > 0 && (
-              <Section title="추천 검색어" subtitle="자주 찾는 종목이나 테마로 바로 이동할 수 있습니다." icon={TrendingUp} className="px-0 py-0">
+              <Section title="추천 검색어" subtitle="자주 찾는 종목이나 테마로 바로 이동할 수 있습니다." icon={TrendingUp} inset="none" className="py-0">
                 <div className="flex flex-wrap gap-2">
                   {suggestedPaths.map((pathKeyword) => (
                     <button
@@ -144,7 +146,7 @@ export function Search() {
             </div>
 
             <div className="space-y-6">
-              <Section title="인기 검색어" subtitle="다른 사용자가 주목하는 종목 흐름입니다." icon={TrendingUp} className="px-0">
+              <Section title="인기 검색어" subtitle="다른 사용자가 주목하는 종목 흐름입니다." icon={TrendingUp} inset="none">
                 <PopularKeywordList
                   keywords={popular.data}
                   isLoading={popular.isLoading}
@@ -175,7 +177,8 @@ function RecentSearchesList({
       title="최근 탐색"
       subtitle="방금 살펴본 종목으로 다시 돌아갈 수 있습니다."
       icon={Clock}
-      className="px-0 pb-0"
+      inset="none"
+      className="pb-0"
       rightContent={
         <Button variant="ghost" size="sm" className="text-xs" onClick={onClearAll}>
           전체 삭제
@@ -217,7 +220,10 @@ function SearchResultsList({
   hasNextPage?: boolean;
   isFetchingNextPage: boolean;
 }) {
-  const items = useMemo(() => injectAds(results), [results]);
+  const items = useMemo(
+    () => (isAdSenseEnabled("search-in-feed") ? injectAds(results) : results),
+    [results],
+  );
 
   if (isLoading) {
     return (
@@ -249,6 +255,7 @@ function SearchResultsList({
           }
 
           const stock = item;
+          const statusLabel = formatStockStatusLabel(stock.status);
           return (
             <Link key={stock.ticker} to={`/stock/${stock.ticker}`}>
               <motion.div
@@ -267,7 +274,12 @@ function SearchResultsList({
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <span>{stock.ticker}</span>
                       <span>•</span>
-                      <span>watchable</span>
+                      <span>{formatSectorName(stock.sectorName)}</span>
+                      {statusLabel && (
+                        <span className="rounded-full border border-destructive/40 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
+                          {statusLabel}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">가격, 수급 흐름, 상세 지표를 바로 확인할 수 있어요.</p>
                   </div>
@@ -286,6 +298,17 @@ function SearchResultsList({
     </div>
   );
 }
+
+const formatStockStatusLabel = (status?: string | null): string | null => {
+  switch (status?.trim().toUpperCase()) {
+    case "HALTED":
+      return "거래정지";
+    case "DELISTED":
+      return "상장폐지";
+    default:
+      return null;
+  }
+};
 
 function PopularKeywordList({
   keywords,

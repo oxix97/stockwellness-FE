@@ -324,3 +324,8 @@
     }
   }
 }
+
+/* 미채움 광고는 빈 공백/흰 블록을 남기지 않도록 숨긴다 */
+ins.adsbygoogle[data-ad-status="unfilled"] {
+  display: none !important;
+}

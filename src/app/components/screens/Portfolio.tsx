@@ -34,7 +34,8 @@ import {
 } from "@/app/components/portfolio/rebalancing-status";
 import { PortfolioItemResponse, RebalancingItem, ValuationStatus } from "@/types/api";
 import { calculateHealthBadge, calculateInvestorType } from "@/utils/calculate";
-import { formatCurrency, formatDate } from "@/utils/format";
+import { formatCurrency, formatKoreanDate, formatNullableMetric } from "@/utils/format";
+import { ADVICE_UNAVAILABLE_MESSAGE, isAdviceUnavailableError } from "@/utils/advice-error";
 
 const PERFORMANCE_OPTIONS = ["1M", "3M", "6M", "1Y"] as const;
 type PerformancePeriod = (typeof PERFORMANCE_OPTIONS)[number];
@@ -150,6 +151,8 @@ function PortfolioContent({ onCreatePortfolio }: { onCreatePortfolio: () => void
     ? { label: "진단 확인 불가", color: "bg-muted text-muted-foreground" }
     : calculateHealthBadge(score);
   const investorType = calculateInvestorType(score);
+  // valuation.mdd는 %p 단위다. 양수 크기와 기존 음수 응답 모두 낙폭으로 표시한다.
+  const drawdown = valuation?.mdd == null ? null : -Math.abs(valuation.mdd);
   const valuationStatus = getValuationStatus(valuation);
   const valuationUnavailable = valuationStatus !== "COMPLETE" || valuation?.currentTotalValue == null;
   const rebalancingAvailability = getRebalancingAvailability({ valuation, rebalancing });
@@ -162,7 +165,10 @@ function PortfolioContent({ onCreatePortfolio }: { onCreatePortfolio: () => void
 
   const symbolNames = Object.fromEntries(holdings.map((item) => [item.symbol, item.name || item.symbol]));
 
-  const adviceSummary = getAdviceSummary(adviceQuery.data?.content);
+  const adviceUnavailable = !adviceQuery.data && isAdviceUnavailableError(adviceQuery.error);
+  const adviceSummary = adviceUnavailable
+    ? ADVICE_UNAVAILABLE_MESSAGE
+    : getAdviceSummary(adviceQuery.data?.content);
   const rebalancingCard = getRebalancingSummaryCard({
     rebalancingUnavailable,
     rebalancingZeroTotal,
@@ -183,7 +189,7 @@ function PortfolioContent({ onCreatePortfolio }: { onCreatePortfolio: () => void
       key: "rebalancing" as const,
       icon: BrainCircuit,
       title: "AI 진단",
-      value: adviceQuery.data?.action ?? "최신 분석 확인",
+      value: adviceUnavailable ? "준비 중" : adviceQuery.data?.action ?? "최신 분석 확인",
       description: adviceSummary,
       tone: "bg-card border-border md:bg-accent/70 md:border-primary/15 dark:bg-card dark:border-border",
     },
@@ -255,8 +261,16 @@ function PortfolioContent({ onCreatePortfolio }: { onCreatePortfolio: () => void
 
           <div className="relative z-10 mt-4 grid grid-cols-2 gap-2.5 min-[408px]:grid-cols-3 min-[408px]:[&>*:last-child]:col-span-1 xl:max-w-xl [&>*:last-child]:col-span-2">
             <HeroMetric label="건강 점수" value={score !== undefined ? `${score.toFixed(0)}점` : "—"} accent />
-            <HeroMetric label="Sharpe" value={formatNullableNumber(valuation?.sharpeRatio, 2)} />
-            <HeroMetric label="MDD" value={formatNullablePercent(valuation?.mdd, 1)} />
+            <HeroMetric
+              label="Sharpe"
+              value={formatNullableMetric(valuation?.sharpeRatio, 2)}
+              ariaLabel={Number.isFinite(valuation?.sharpeRatio) ? undefined : "Sharpe 미산출"}
+            />
+            <HeroMetric
+              label="MDD"
+              value={formatNullableMetric(drawdown, 1, "%")}
+              ariaLabel={Number.isFinite(drawdown) ? undefined : "MDD 미산출"}
+            />
           </div>
 
           <ValuationStatusNotice
@@ -289,8 +303,8 @@ function PortfolioContent({ onCreatePortfolio }: { onCreatePortfolio: () => void
                 {inceptionDate && (
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <Calendar className="h-3 w-3 text-muted-foreground" />
-                    <p className="text-muted-foreground text-[10px] font-medium uppercase tracking-wider">
-                      시작일: {formatDate(inceptionDate)} (D+{dPlusDays})
+                    <p className="text-muted-foreground text-[10px] font-medium tracking-wider">
+                      시작일: {formatKoreanDate(inceptionDate) ?? "—"} (D+{dPlusDays})
                     </p>
                   </div>
                 )}
@@ -474,18 +488,6 @@ function formatEodDate(date: string | null | undefined): string | null {
   return match ? `${match[1]}.${match[2]}.${match[3]}` : date.replace(/-/g, ".");
 }
 
-function formatNullableNumber(value: number | null | undefined, fractionDigits: number): string {
-  if (value == null || !Number.isFinite(value)) return "—";
-  const normalized = value === 0 ? 0 : value;
-  return normalized.toFixed(fractionDigits);
-}
-
-function formatNullablePercent(value: number | null | undefined, fractionDigits: number): string {
-  if (value == null || !Number.isFinite(value)) return "—";
-  const normalized = value === 0 ? 0 : value;
-  return `${normalized.toFixed(fractionDigits)}%`;
-}
-
 function NullableSignedValue({
   value,
   format,
@@ -531,14 +533,20 @@ function ValuationStatusNotice({
 function HeroMetric({
   label,
   value,
+  ariaLabel,
   accent = false,
 }: {
   label: string;
   value: string;
+  ariaLabel?: string;
   accent?: boolean;
 }) {
   return (
-    <div className={`rounded-[calc(var(--mobile-card-radius)-2px)] border px-3 py-3 md:rounded-2xl ${accent ? "border-primary/20 bg-card" : "border-border/70 bg-card/70"}`}>
+    <div
+      role={ariaLabel ? "group" : undefined}
+      aria-label={ariaLabel}
+      className={`rounded-[calc(var(--mobile-card-radius)-2px)] border px-3 py-3 md:rounded-2xl ${accent ? "border-primary/20 bg-card" : "border-border/70 bg-card/70"}`}
+    >
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className={`mt-1 text-sm font-bold tabular-nums ${accent ? "text-primary" : "text-foreground"}`}>{value}</p>
     </div>

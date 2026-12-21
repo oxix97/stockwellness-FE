@@ -302,10 +302,12 @@ interface BacktestData {
 - 인증 필요
 
 ```ts
-// 응답 data: Record<string, Record<string, number>>
-// 예: { 'AAPL': { 'AAPL': 1, 'TSLA': 0.85 }, 'TSLA': { ... } }
-type CorrelationMatrix = Record<string, Record<string, number>>;
+// 응답 data: Record<string, Record<string, number | null>>
+// 예: { 'AAPL': { 'AAPL': 1, 'TSLA': 0.85, 'NEW': null }, 'TSLA': { ... }, 'NEW': { 'AAPL': null, ... } }
+type CorrelationMatrix = Record<string, Record<string, number | null>>;
 ```
+
+EOD 종가 일간 수익률(%) 기준 피어슨 상관계수(scale 4), 대각 1.0000. 두 종목의 공통 거래일 수익률이 3개 미만이면 해당 셀은 null이며 키는 유지된다(0과 다름).
 
 ---
 
