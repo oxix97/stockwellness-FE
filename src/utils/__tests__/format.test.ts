@@ -3,6 +3,7 @@ import {
   formatDate,
   formatKoreanDate,
   formatKstDateTime,
+  formatNullableMetric,
   formatSectorName,
   formatSignedCurrency,
   formatSignedNumber,
@@ -86,5 +87,26 @@ describe("formatSectorName", () => {
     expect(formatSectorName("ETN")).toBe("ETN");
     expect(formatSectorName("미분류")).toBe("미분류");
     expect(formatSectorName("IT 서비스")).toBe("IT 서비스");
+  });
+});
+
+describe("formatNullableMetric", () => {
+  // 건강 진단(DiagnosisResponse) mdd·relativeMdd·sharpeRatio·alpha는 미산출 시 null이다.
+  it("미산출(null·undefined·비유한수)은 0으로 바꾸지 않고 '—'로 표시한다", () => {
+    expect(formatNullableMetric(null, 2)).toBe("—");
+    expect(formatNullableMetric(undefined, 2)).toBe("—");
+    expect(formatNullableMetric(Number.NaN, 2)).toBe("—");
+    expect(formatNullableMetric(Number.POSITIVE_INFINITY, 1, "%")).toBe("—");
+  });
+
+  it("실제 0은 0으로 표시하고 -0을 음수로 보이지 않게 한다", () => {
+    expect(formatNullableMetric(0, 2)).toBe("0.00");
+    expect(formatNullableMetric(-0, 1, "%")).toBe("0.0%");
+  });
+
+  it("음수와 양수는 부호를 유지하고 정밀도·단위를 붙인다", () => {
+    expect(formatNullableMetric(-0.45, 2)).toBe("-0.45");
+    expect(formatNullableMetric(-12.34, 1, "%")).toBe("-12.3%");
+    expect(formatNullableMetric(1.2, 2)).toBe("1.20");
   });
 });

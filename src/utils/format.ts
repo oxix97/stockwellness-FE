@@ -64,6 +64,20 @@ export const formatSignedNumber = (
   })}`;
 };
 
+/**
+ * 미산출 가능 지표(MDD, Sharpe, Alpha 등)를 표시한다.
+ * null·undefined·비유한수는 0으로 바꾸지 않고 "—", 실제 0은 0, 음수는 부호를 유지한다.
+ */
+export const formatNullableMetric = (
+  value: number | null | undefined,
+  fractionDigits: number,
+  unit = '',
+): string => {
+  if (value == null || !Number.isFinite(value)) return '—';
+  const normalized = value === 0 ? 0 : value;
+  return `${normalized.toFixed(fractionDigits)}${unit}`;
+};
+
 const KST_TIME_ZONE = "Asia/Seoul";
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const NAIVE_TIMESTAMP_PATTERN = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2})(?:\.(\d+))?)?$/;

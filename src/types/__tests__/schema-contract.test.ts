@@ -4,6 +4,7 @@ import type {
   AnalysisSummaryResponse,
   AuthExchangeRequest,
   BacktestResponse,
+  DiagnosisResponse,
   E2eAttestationResponse,
   PortfolioDiversificationResponse,
   PortfolioRebalancingResponse,
@@ -96,6 +97,19 @@ describe("generated OpenAPI contract", () => {
 
     expectTypeOf<BacktestResponse>().toHaveProperty("xirr").toEqualTypeOf<number | null>();
     expectTypeOf<operations["portfolio-analysis-backtest"]["responses"]>().toHaveProperty(400);
+  });
+
+  it("keeps the health diagnosis metrics nullable so screens must handle missing values", () => {
+    expectTypeOf<DiagnosisResponse>().toHaveProperty("mdd").toEqualTypeOf<number | null>();
+    expectTypeOf<DiagnosisResponse>().toHaveProperty("relativeMdd").toEqualTypeOf<number | null>();
+    expectTypeOf<DiagnosisResponse>().toHaveProperty("sharpeRatio").toEqualTypeOf<number | null>();
+    expectTypeOf<DiagnosisResponse>().toHaveProperty("alpha").toEqualTypeOf<number | null>();
+    expectTypeOf<DiagnosisResponse>().toHaveProperty("overallScore").toEqualTypeOf<number>();
+  });
+
+  it("documents the AI advice disabled (503 P007) and missing latest advice (404 G003) responses", () => {
+    expectTypeOf<operations["portfolio-advice-create"]["responses"]>().toHaveProperty(503);
+    expectTypeOf<operations["portfolio-advice-latest"]["responses"]>().toHaveProperty(404);
   });
 
   it("does not include the removed raw login path", () => {
