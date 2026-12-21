@@ -1519,15 +1519,15 @@ export interface components {
                     mdd: number;
                     /** @description 지수 대비 해당 포트폴리오의 상대 낙폭 */
                     relativeMdd: number;
-                    /** @description 지수 대비 해당 포트폴리오의 베타 */
-                    beta: number;
+                    /** @description 지수 대비 해당 포트폴리오의 베타 (공통 거래일 일간 수익률이 3개 미만이면 null) */
+                    beta: number | null;
                 }[];
                 /** @description 최장 회복 기간(일) */
                 recoveryPeriod?: number | null;
                 /** @description 위험 대비 수익 지수 (샤프 지수) */
                 sharpeRatio: number;
-                /** @description 시장 지수 변동성 대비 민감도 (Beta) */
-                beta: number;
+                /** @description 시장 지수 변동성 대비 민감도 (Beta). primaryBenchmark와 공통 거래일 일간 수익률이 3개 미만이면 null */
+                beta: number | null;
             };
             /** @description 성공 여부 */
             success: boolean;
@@ -1620,7 +1620,7 @@ export interface components {
             traceId?: string | null;
             /** @description 비즈니스 상세 코드 */
             code: string;
-            /** @description 종목별 상관관계 행렬 데이터 (가변 구조) */
+            /** @description 종목별 상관관계 행렬 Map<종목코드, Map<종목코드, 상관계수|null>>. EOD 종가 일간 수익률(%)의 피어슨 상관계수(scale 4), 대각 1.0000. 두 종목의 공통 거래일 수익률이 3개 미만이면 null */
             data: Record<string, never>;
             /** @description 성공 여부 */
             success: boolean;

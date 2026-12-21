@@ -14,6 +14,19 @@ const tickers = ["035420", "0191M0", "NVDA", "AAPL"];
 const matrix = Object.fromEntries(tickers.map((ticker) => [
   ticker, Object.fromEntries(tickers.map((other) => [other, ticker === other ? 1 : 0.2])),
 ]));
+// #189: 0191M0(신규 상장 ETF)과의 3쌍은 양방향 null, 나머지는 0·음수·양수 실제 값
+const nullPairs: Record<string, Record<string, number | null>> = {
+  "035420": { NVDA: 0, AAPL: -0.45 },
+  NVDA: { "035420": 0, AAPL: 0.2 },
+  AAPL: { "035420": -0.45, NVDA: 0.2 },
+  "0191M0": {},
+};
+const nullMatrix = Object.fromEntries(tickers.map((ticker) => [
+  ticker, Object.fromEntries(tickers.map((other) => [
+    other,
+    ticker === other ? 1 : ticker === "0191M0" || other === "0191M0" ? null : nullPairs[ticker][other],
+  ])),
+]));
 const joinedDate = "2026-03-17T03:29:34.906493";
 const responses: Record<string, unknown> = {
   "/members/me": { memberId: 9001, nickname: "합성 사용자", createdAt: joinedDate },
@@ -158,6 +171,44 @@ for (const [width, height, colorScheme] of [
         const rect = node.getBoundingClientRect();
         return rect.top >= area.top && rect.right <= area.right;
       }))).toBe(true);
+    });
+
+    test("#189 상관관계 계산 불가 셀·안내·범례가 잘리지 않는다", async ({ page }) => {
+      await page.route("**/api/v1/portfolios/1/analysis/correlation", (route) =>
+        route.fulfill({ json: { success: true, data: nullMatrix } }));
+      await page.goto("/portfolio");
+      await page.getByRole("button", { name: /상관관계/ }).click();
+      const dialog = page.getByRole("dialog");
+      const scroller = dialog.locator(".overflow-x-auto");
+      const missing = dialog.getByRole("img", { name: /상관계수 계산 불가/ });
+      await expect(missing).toHaveCount(6);
+      for (const cell of await missing.all()) await expect(cell).toHaveText("—");
+      expect(await missing.evaluateAll((nodes) =>
+        nodes.every((n) => n.scrollWidth <= n.clientWidth && n.scrollHeight <= n.clientHeight))).toBe(true);
+      await expect.poll(async () => {
+        const area = await scroller.evaluate((el) => el.getBoundingClientRect().toJSON());
+        return missing.evaluateAll((nodes, a) => nodes.every((node) => {
+          const rect = node.getBoundingClientRect();
+          return rect.left >= a.left && rect.right <= a.right && rect.top >= a.top && rect.bottom <= a.bottom;
+        }), area);
+      }).toBe(true);
+
+      const notice = dialog.getByText("3개 종목쌍은 공통 거래일 데이터가 부족해 계산할 수 없습니다(—).");
+      const legend = dialog.getByText("— 계산 불가 (데이터 부족)");
+      for (const target of [notice, legend]) {
+        await expect(target).toBeVisible();
+        // 데스크탑 right drawer는 슬라이드 인 애니메이션이 끝난 뒤의 위치로 판정한다.
+        await expect.poll(async () => {
+          const rect = await target.boundingBox();
+          return rect !== null && rect.x >= 0 && rect.x + rect.width <= width - 12;
+        }).toBe(true);
+      }
+      await expect(dialog.getByText("종가(EOD) 일간 수익률 기준")).toBeVisible();
+
+      // 0과 음수는 계산 불가와 다른 값으로 남아 있어야 한다.
+      await expect(dialog.getByRole("img", { name: "035420 · NVDA 상관계수 0.00" })).toBeVisible();
+      await expect(dialog.getByRole("img", { name: "035420 · AAPL 상관계수 -0.45" })).toBeVisible();
+      await dialog.screenshot({ path: test.info().outputPath("correlation-null.png") });
     });
 
     test("홈·검색의 업종과 정지 상태, 가입일, AI 조언 시각", async ({ page }) => {

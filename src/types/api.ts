@@ -567,8 +567,12 @@ export interface WatchlistItemListResponse {
   items: WatchlistItemDetail[];
 }
 
-/** 포트폴리오 종목 간 상관관계 행렬 (ticker → ticker → 상관계수) */
-export type CorrelationMatrix = Record<string, Record<string, number>>;
+/**
+ * 포트폴리오 종목 간 상관관계 행렬 (ticker → ticker → 상관계수).
+ * EOD 종가 일간 수익률(%) 기준 피어슨 상관계수(scale 4), 대각 1.0000.
+ * 두 종목의 공통 거래일 수익률이 3개 미만이면 null(키는 유지).
+ */
+export type CorrelationMatrix = Record<string, Record<string, number | null>>;
 
 /**
  * AI 조언 응답 타입
