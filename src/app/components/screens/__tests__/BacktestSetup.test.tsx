@@ -161,4 +161,153 @@ describe("BacktestSetup", () => {
     fireEvent.click(startButton);
     expect(mockNavigate).not.toHaveBeenCalled();
   });
+
+  it("targetWeight 0% 종목이 있으면 인라인 경고 배너와 해당 종목 강조 배지, 즉시 조정 버튼을 표시한다", () => {
+    mockUsePortfolio.mockReturnValue({
+      holdings: {
+        items: [
+          { symbol: "005930", name: "삼성전자", targetWeight: 60 },
+          { symbol: "000660", name: "SK하이닉스", targetWeight: 40 },
+          { symbol: "035420", name: "NAVER", targetWeight: 0 },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQuery(
+      <MemoryRouter>
+        <BacktestSetup />
+      </MemoryRouter>,
+    );
+
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts.some((el) => el.textContent?.includes("NAVER") && el.textContent?.includes("0%"))).toBe(true);
+    expect(screen.getByText("비중 0% · 조정 필요")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "균등 배분" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "0% 종목 제외" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "시뮬레이션 시작하기" })).toBeDisabled();
+  });
+
+  it("균등 배분 클릭 시 3개 종목을 34/33/33%(합계 100%)로 배분하고 즉시 실행 가능 상태가 된다", () => {
+    mockUsePortfolio.mockReturnValue({
+      holdings: {
+        items: [
+          { symbol: "005930", name: "삼성전자", targetWeight: 60 },
+          { symbol: "000660", name: "SK하이닉스", targetWeight: 40 },
+          { symbol: "035420", name: "NAVER", targetWeight: 0 },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQuery(
+      <MemoryRouter>
+        <BacktestSetup />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "균등 배분" }));
+
+    expect(screen.getByText("합계 100%")).toBeInTheDocument();
+    const startButton = screen.getByRole("button", { name: "시뮬레이션 시작하기" });
+    expect(startButton).toBeEnabled();
+
+    fireEvent.click(startButton);
+    expect(mockNavigate).toHaveBeenCalledWith("/backtest/result", {
+      state: expect.objectContaining({
+        weights: { "005930": 34, "000660": 33, "035420": 33 },
+      }),
+    });
+  });
+
+  it("0% 종목 제외 클릭 시 0% 종목을 제외하고 남은 양수 비중으로 실행 요청을 보낸다", () => {
+    mockUsePortfolio.mockReturnValue({
+      holdings: {
+        items: [
+          { symbol: "005930", name: "삼성전자", targetWeight: 60 },
+          { symbol: "000660", name: "SK하이닉스", targetWeight: 40 },
+          { symbol: "035420", name: "NAVER", targetWeight: 0 },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQuery(
+      <MemoryRouter>
+        <BacktestSetup />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "0% 종목 제외" }));
+
+    expect(screen.getByText("시뮬레이션 제외됨")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "NAVER 시뮬레이션에 다시 포함" })).toBeInTheDocument();
+    const startButton = screen.getByRole("button", { name: "시뮬레이션 시작하기" });
+    expect(startButton).toBeEnabled();
+
+    fireEvent.click(startButton);
+    expect(mockNavigate).toHaveBeenCalledWith("/backtest/result", {
+      state: expect.objectContaining({
+        weights: { "005930": 60, "000660": 40 },
+      }),
+    });
+  });
+
+  it("제외된 종목을 다시 포함하면 0% 상태로 복원되고 재조정이 필요함을 안내한다", () => {
+    mockUsePortfolio.mockReturnValue({
+      holdings: {
+        items: [
+          { symbol: "005930", name: "삼성전자", targetWeight: 60 },
+          { symbol: "000660", name: "SK하이닉스", targetWeight: 40 },
+          { symbol: "035420", name: "NAVER", targetWeight: 0 },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQuery(
+      <MemoryRouter>
+        <BacktestSetup />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "0% 종목 제외" }));
+    expect(screen.getByRole("button", { name: "시뮬레이션 시작하기" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "NAVER 시뮬레이션에 다시 포함" }));
+    expect(screen.getByText("비중 0% · 조정 필요")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "시뮬레이션 시작하기" })).toBeDisabled();
+  });
+
+  it("남은 양수 종목 합계가 100%가 아닐 때 0% 종목 제외를 누르면 남은 종목을 합계 100%로 정규화한다", () => {
+    mockUsePortfolio.mockReturnValue({
+      holdings: {
+        items: [
+          { symbol: "005930", name: "삼성전자", targetWeight: 30 },
+          { symbol: "000660", name: "SK하이닉스", targetWeight: 30 },
+          { symbol: "035420", name: "NAVER", targetWeight: 0 },
+        ],
+      },
+      isLoading: false,
+    });
+
+    renderWithQuery(
+      <MemoryRouter>
+        <BacktestSetup />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "0% 종목 제외" }));
+
+    expect(screen.getByText("합계 100%")).toBeInTheDocument();
+    const startButton = screen.getByRole("button", { name: "시뮬레이션 시작하기" });
+    expect(startButton).toBeEnabled();
+
+    fireEvent.click(startButton);
+    expect(mockNavigate).toHaveBeenCalledWith("/backtest/result", {
+      state: expect.objectContaining({
+        weights: { "005930": 50, "000660": 50 },
+      }),
+    });
+  });
 });

@@ -637,4 +637,280 @@ describe("BacktestResult", () => {
     expect(screen.queryByText(/총 납입액/)).not.toBeInTheDocument();
     expect(screen.queryByText("10,000,000원이")).not.toBeInTheDocument();
   });
+
+  it("MDD와 Relative MDD는 양수 낙폭 입력에도 빨간 ▲를 표시하지 않고 낙폭 규칙으로 렌더링한다", () => {
+    currentRouteState = {
+      strategy: "LUMP_SUM",
+      amount: 10_000_000,
+      primaryBenchmark: "KOSPI",
+      period: "1Y",
+      rebalancingPeriod: "NONE",
+      dividendReinvested: true,
+      weights: { "005930": 100 },
+    };
+    mockUseBacktest.mockReturnValue({
+      run: mockRun,
+      data: makeResponse({
+        primaryBenchmark: "KOSPI",
+        cagr: -15.2,
+        xirr: null,
+        mdd: 58.42,
+        relativeMdd: 10.0,
+        totalReturnRate: -15.2,
+      }),
+      isLoading: false,
+      isError: false,
+      errorCode: null,
+      metrics: {
+        totalReturn: -15.2,
+        benchmarkReturn: 29.0,
+        outperformance: -44.2,
+        finalValue: 8_484_175,
+        mdd: 58.42,
+        relativeMdd: 10.0,
+        sharpeRatio: 0,
+        sortinoRatio: 0,
+        cagr: -15.2,
+        xirr: null,
+        timeWeightedReturnRate: -15.2,
+        beta: -0.03,
+        alpha: -44.2,
+        recoveryPeriod: null,
+      },
+      serverMetrics: { primaryBenchmark: "KOSPI" },
+      comparison: null,
+      aiComment: null,
+    });
+
+    renderWithQuery(<BacktestResult />);
+
+    const mddCard = screen.getByText("최대 낙폭").closest("div")?.parentElement as HTMLElement;
+    expect(within(mddCard).getByText("-58.4%")).toHaveClass("text-down");
+    expect(within(mddCard).getByLabelText("최대 낙폭 하락 -58.4%")).toBeInTheDocument();
+    expect(mddCard).not.toHaveTextContent("▲");
+    expect(mddCard.querySelector(".text-up")).toBeNull();
+
+    const relMddCard = screen.getByText("상대 낙폭").closest("div")?.parentElement as HTMLElement;
+    expect(within(relMddCard).getByText("+10.0%p")).toHaveClass("text-down");
+    expect(relMddCard).toHaveTextContent("Relative MDD · 낙폭 확대");
+    expect(relMddCard).not.toHaveTextContent("▲");
+    expect(relMddCard.querySelector(".text-up")).toBeNull();
+  });
+
+  it("MDD·Relative MDD의 0, 음수(방어 우위), null을 서로 다른 텍스트와 톤으로 구분한다", () => {
+    currentRouteState = {
+      strategy: "LUMP_SUM",
+      amount: 10_000_000,
+      primaryBenchmark: "KOSDAQ",
+      period: "1Y",
+      rebalancingPeriod: "NONE",
+      dividendReinvested: true,
+      weights: { "005930": 100 },
+    };
+
+    const baseMetrics = {
+      totalReturn: 5,
+      benchmarkReturn: 2,
+      outperformance: 3,
+      finalValue: 10_500_000,
+      sharpeRatio: 1,
+      sortinoRatio: 1,
+      cagr: 5,
+      xirr: null,
+      timeWeightedReturnRate: 5,
+      beta: 0.5,
+      alpha: 3,
+      recoveryPeriod: null,
+    };
+
+    mockUseBacktest.mockReturnValue({
+      run: mockRun,
+      data: makeResponse({ mdd: 0, relativeMdd: 0 }),
+      isLoading: false,
+      isError: false,
+      errorCode: null,
+      metrics: { ...baseMetrics, mdd: 0, relativeMdd: 0 },
+      serverMetrics: { primaryBenchmark: "KOSDAQ" },
+      comparison: null,
+      aiComment: null,
+    });
+    const { unmount } = renderWithQuery(<BacktestResult />);
+    const zeroMddCard = screen.getByText("최대 낙폭").closest("div")?.parentElement as HTMLElement;
+    const zeroRelCard = screen.getByText("상대 낙폭").closest("div")?.parentElement as HTMLElement;
+    expect(within(zeroMddCard).getByText("0.0%")).toHaveClass("text-muted-foreground");
+    expect(within(zeroRelCard).getByText("0.0%p")).toHaveClass("text-muted-foreground");
+    expect(zeroMddCard).not.toHaveTextContent(/[▲▼]/);
+    expect(zeroRelCard).not.toHaveTextContent(/[▲▼]/);
+    unmount();
+
+    mockUseBacktest.mockReturnValue({
+      run: mockRun,
+      data: makeResponse({ mdd: -2, relativeMdd: -1.0379 }),
+      isLoading: false,
+      isError: false,
+      errorCode: null,
+      metrics: { ...baseMetrics, mdd: -2, relativeMdd: -1.0379 },
+      serverMetrics: { primaryBenchmark: "KOSDAQ" },
+      comparison: null,
+      aiComment: null,
+    });
+    const { unmount: unmountNeg } = renderWithQuery(<BacktestResult />);
+    const negMddCard = screen.getByText("최대 낙폭").closest("div")?.parentElement as HTMLElement;
+    const negRelCard = screen.getByText("상대 낙폭").closest("div")?.parentElement as HTMLElement;
+    expect(within(negMddCard).getByText("-2.0%")).toHaveClass("text-down");
+    expect(within(negRelCard).getByText("-1.0%p")).toHaveClass("text-foreground");
+    expect(negRelCard).toHaveTextContent("Relative MDD · 낙폭 방어");
+    expect(negRelCard.querySelector(".text-up")).toBeNull();
+    unmountNeg();
+
+    mockUseBacktest.mockReturnValue({
+      run: mockRun,
+      data: makeResponse({ mdd: null, relativeMdd: null }),
+      isLoading: false,
+      isError: false,
+      errorCode: null,
+      metrics: { ...baseMetrics, mdd: null, relativeMdd: null },
+      serverMetrics: { primaryBenchmark: "KOSDAQ" },
+      comparison: null,
+      aiComment: null,
+    });
+    renderWithQuery(<BacktestResult />);
+    const nullMddCard = screen.getByText("최대 낙폭").closest("div")?.parentElement as HTMLElement;
+    const nullRelCard = screen.getByText("상대 낙폭").closest("div")?.parentElement as HTMLElement;
+    expect(within(nullMddCard).getByText("데이터 없음")).toHaveClass("text-muted-foreground");
+    expect(within(nullRelCard).getByText("데이터 없음")).toHaveClass("text-muted-foreground");
+  });
+
+  it("적립식(DCA) 손실 구간(총 납입액 > 최종 평가액)에서 TWR을 메인 배지로 강조하지 않고 순손익과 XIRR을 우선 표시한다", () => {
+    currentRouteState = {
+      strategy: "DCA",
+      amount: 10_000_000,
+      primaryBenchmark: "SP500",
+      period: "1Y",
+      rebalancingPeriod: "NONE",
+      dividendReinvested: true,
+      weights: { "005930": 100 },
+    };
+    mockUseBacktest.mockReturnValue({
+      run: mockRun,
+      data: makeResponse({
+        dailyResults: [
+          {
+            date: "2025-12-15",
+            totalValue: 119_426_005,
+            totalInvested: 130_000_000,
+            returnRate: 0,
+            benchmarkReturnRate: 0,
+            benchmarkReturnRates: { SP500: 0 },
+          },
+        ],
+        primaryBenchmark: "SP500",
+        cagr: null,
+        xirr: -14.8724,
+        timeWeightedReturnRate: 77.2,
+        calculationMethod: "DCA_XIRR_TWR",
+        totalReturnRate: 77.2,
+        mdd: 57.52,
+        relativeMdd: 45.9,
+      }),
+      isLoading: false,
+      isError: false,
+      errorCode: null,
+      metrics: {
+        totalReturn: 77.2,
+        benchmarkReturn: 11.6,
+        outperformance: 65.6,
+        finalValue: 119_426_005,
+        mdd: 57.52,
+        relativeMdd: 45.9,
+        sharpeRatio: 0.5,
+        sortinoRatio: 0.5,
+        cagr: null,
+        xirr: -14.8724,
+        timeWeightedReturnRate: 77.2,
+        beta: 1.0,
+        alpha: 65.6,
+        recoveryPeriod: null,
+      },
+      serverMetrics: { primaryBenchmark: "SP500" },
+      comparison: null,
+      aiComment: null,
+    });
+
+    renderWithQuery(<BacktestResult />);
+
+    expect(screen.getByText("총 납입액 대비 손익")).toBeInTheDocument();
+    const mainBadge = screen.getByLabelText("총 납입액 대비 순손익 하락 -10,573,995원, -8.1%");
+    expect(mainBadge).toHaveTextContent("▼ -₩10,573,995");
+    expect(mainBadge).toHaveTextContent("(-8.1%)");
+    expect(mainBadge).toHaveClass("text-down");
+
+    const xirrTile = screen.getByText("연환산 (XIRR)").closest("div")?.parentElement as HTMLElement;
+    const twrTile = screen.getByText("시간가중 (TWR)").closest("div")?.parentElement as HTMLElement;
+    expect(xirrTile).toHaveTextContent("▼ 14.9%");
+    expect(twrTile).toHaveTextContent("▲ 77.2%");
+    expect(screen.queryByText("시간가중수익률(TWR) 기준 시뮬레이션 결과예요")).not.toBeInTheDocument();
+  });
+
+  it("적립식(DCA)에서 총 납입액이 0/누락이면 순손익을 추정하지 않고 XIRR을 메인으로 표시한다", () => {
+    currentRouteState = {
+      strategy: "DCA",
+      amount: 10_000_000,
+      primaryBenchmark: "SP500",
+      period: "1Y",
+      rebalancingPeriod: "NONE",
+      dividendReinvested: true,
+      weights: { "005930": 100 },
+    };
+    mockUseBacktest.mockReturnValue({
+      run: mockRun,
+      data: makeResponse({
+        dailyResults: [
+          {
+            date: "2025-12-15",
+            totalValue: 106_498_577,
+            totalInvested: 0,
+            returnRate: 0,
+            benchmarkReturnRate: 0,
+            benchmarkReturnRates: { SP500: 0 },
+          },
+        ],
+        primaryBenchmark: "SP500",
+        cagr: null,
+        xirr: -31.707,
+        timeWeightedReturnRate: -15.1582,
+        calculationMethod: "DCA_XIRR_TWR",
+        totalReturnRate: -15.1582,
+      }),
+      isLoading: false,
+      isError: false,
+      errorCode: null,
+      metrics: {
+        totalReturn: -15.1582,
+        benchmarkReturn: 16.3772,
+        outperformance: -31.5355,
+        finalValue: 106_498_577,
+        mdd: 21.7358,
+        relativeMdd: 15.348,
+        sharpeRatio: 0,
+        sortinoRatio: 0,
+        cagr: null,
+        xirr: -31.707,
+        timeWeightedReturnRate: -15.1582,
+        beta: -0.0123,
+        alpha: -31.5355,
+        recoveryPeriod: null,
+      },
+      serverMetrics: { primaryBenchmark: "SP500" },
+      comparison: null,
+      aiComment: null,
+    });
+
+    renderWithQuery(<BacktestResult />);
+
+    expect(screen.queryByText(/총 납입액/)).not.toBeInTheDocument();
+    expect(screen.getByText("현금흐름 연환산 수익률 (XIRR)")).toBeInTheDocument();
+    const heroSection = screen.getByText("현금흐름 연환산 수익률 (XIRR)").closest("section") as HTMLElement;
+    expect(within(heroSection).getAllByText("▼ 31.7%").length).toBeGreaterThanOrEqual(1);
+  });
 });

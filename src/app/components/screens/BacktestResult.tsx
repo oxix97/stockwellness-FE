@@ -12,6 +12,12 @@ import {
 import { Badge, Skeleton } from "@/app/components/ui";
 import { PageHeader } from "@/app/components/shared";
 import { SignedValueLabel } from "@/app/components/shared/label/SignedValueLabel";
+import {
+  computeDcaHeroSummary,
+  formatDcaNetProfitDisplay,
+  formatDrawdownDisplay,
+  formatRelativeMddDisplay,
+} from "@/utils/backtest-display";
 import { formatDate } from "@/utils/format";
 
 const BENCHMARK_LABELS: Record<BenchmarkCode, string> = {
@@ -23,6 +29,68 @@ const BENCHMARK_LABELS: Record<BenchmarkCode, string> = {
 function metricValue(value: number | null | undefined, fractionDigits = 1): ReactNode {
   if (value == null || !Number.isFinite(value)) return "데이터 없음";
   return <SignedValueLabel value={value} format="percent" fractionDigits={fractionDigits} />;
+}
+
+function drawdownMetricValue(value: number | null | undefined, fractionDigits = 1): ReactNode {
+  const display = formatDrawdownDisplay(value, fractionDigits);
+  return (
+    <span className={display.className} aria-label={display.ariaLabel}>
+      {display.text}
+    </span>
+  );
+}
+
+function relativeMddMetricValue(value: number | null | undefined, fractionDigits = 1): ReactNode {
+  const display = formatRelativeMddDisplay(value, fractionDigits);
+  return (
+    <span className={display.className} aria-label={display.ariaLabel}>
+      {display.text}
+    </span>
+  );
+}
+
+function relativeMddSub(value: number | null | undefined): string {
+  const { subLabel } = formatRelativeMddDisplay(value, 1);
+  return subLabel ? `Relative MDD · ${subLabel}` : "Relative MDD";
+}
+
+function DcaHeroReturnBadge({
+  finalValue,
+  totalInvested,
+  xirr,
+}: {
+  finalValue: number | null;
+  totalInvested: number | null;
+  xirr: number | null;
+}) {
+  const summary = computeDcaHeroSummary({ finalValue, totalInvested });
+
+  if (
+    summary.mode === "net-profit-loss" &&
+    summary.netProfitLoss != null &&
+    summary.simpleReturnRate != null
+  ) {
+    const display = formatDcaNetProfitDisplay(summary.netProfitLoss, summary.simpleReturnRate);
+
+    return (
+      <div className="mb-3">
+        <div className="mb-1 text-xs font-medium text-muted-foreground">총 납입액 대비 손익</div>
+        <div
+          className={`text-[1.75rem] font-bold leading-tight md:text-3xl ${display.className}`}
+          aria-label={display.ariaLabel}
+        >
+          {display.text}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-3">
+      <div className="mb-1 text-xs font-medium text-muted-foreground">현금흐름 연환산 수익률 (XIRR)</div>
+      <div className="text-[2rem] font-bold md:text-3xl">{metricValue(xirr)}</div>
+    </div>
+  );
 }
 
 function numberValue(value: number | null | undefined, fractionDigits = 2): ReactNode {
@@ -159,9 +227,37 @@ export function BacktestResult() {
                 )}
               </div>
               <div className="mb-1 text-xs font-medium text-muted-foreground">최종 평가액</div>
-              <div className="mb-3 text-[length:var(--mobile-number-xl)] font-bold text-foreground md:text-5xl">{finalValue}</div>
-              <div className="mb-4 text-[2rem] font-bold md:text-3xl">{metricValue(metrics.totalReturn)}</div>
-              <div className="text-sm font-medium text-muted-foreground">시간가중수익률(TWR) 기준 시뮬레이션 결과예요</div>
+              <div className="mb-3 text-[length:var(--mobile-number-xl)] font-bold text-foreground tabular-nums md:text-5xl">{finalValue}</div>
+              <DcaHeroReturnBadge finalValue={metrics.finalValue} totalInvested={totalInvested} xirr={metrics.xirr} />
+              <div className="mt-4 grid grid-cols-2 gap-2.5 text-left">
+                <div className="rounded-2xl border border-border/70 bg-background/60 px-3 py-2.5">
+                  <div className="text-[11px] font-medium text-muted-foreground">연환산 (XIRR)</div>
+                  <div className="mt-1 text-sm font-semibold text-foreground">
+                    <SignedValueLabel
+                      value={metrics.xirr}
+                      format="percent"
+                      fractionDigits={1}
+                      fallback="데이터 없음"
+                      ariaLabelPrefix="현금흐름 연환산 수익률"
+                    />
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-border/70 bg-background/60 px-3 py-2.5">
+                  <div className="text-[11px] font-medium text-muted-foreground">시간가중 (TWR)</div>
+                  <div className="mt-1 text-sm font-semibold text-foreground">
+                    <SignedValueLabel
+                      value={metrics.timeWeightedReturnRate}
+                      format="percent"
+                      fractionDigits={1}
+                      fallback="데이터 없음"
+                      ariaLabelPrefix="시간가중수익률"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 text-xs leading-5 text-muted-foreground">
+                순손익·XIRR은 실제 적립 시점을 반영하며, TWR은 납입 시점 영향을 제외한 전략 수익률입니다.
+              </div>
             </>
           ) : (
             <>
@@ -197,8 +293,8 @@ export function BacktestResult() {
           <div className="grid grid-cols-2 gap-4">
             <MetricCard label={strategyMetricLabel} value={metricValue(config.strategy === "DCA" ? metrics.xirr : metrics.cagr)} sub={strategyMetricCode} />
             <MetricCard label="시간가중수익률" value={metricValue(metrics.timeWeightedReturnRate)} sub="TWR" />
-            <MetricCard label="최대 낙폭" value={metricValue(metrics.mdd)} sub="MDD" />
-            <MetricCard label="상대 낙폭" value={metricValue(metrics.relativeMdd)} sub="Relative MDD" />
+            <MetricCard label="최대 낙폭" value={drawdownMetricValue(metrics.mdd)} sub="MDD" />
+            <MetricCard label="상대 낙폭" value={relativeMddMetricValue(metrics.relativeMdd)} sub={relativeMddSub(metrics.relativeMdd)} />
             <MetricCard label="위험 대비 수익" value={numberValue(metrics.sharpeRatio)} sub="Sharpe" />
             <MetricCard label="하락 변동성 대비 수익" value={numberValue(metrics.sortinoRatio)} sub="Sortino" />
             <MetricCard label="시장 민감도" value={numberValue(metrics.beta)} sub={`Beta · ${benchmarkLabel}`} />

@@ -3,9 +3,14 @@ import { useNavigate, Navigate } from "react-router";
 import { FlaskConical, Sparkles } from "lucide-react";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { useAuthStore } from "@/store/auth";
-import { Skeleton, Slider, Switch, Label } from "@/app/components/ui";
+import { Badge, Button, Label, Skeleton, Slider, Switch } from "@/app/components/ui";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from "recharts";
 import { PageHeader } from "@/app/components/shared";
+import {
+  buildBacktestWeightsPayload,
+  distributeWeightsEqually,
+  normalizeRemainingWeights,
+} from "@/utils/backtest-display";
 import type { BacktestPeriod, BacktestRouteState, BacktestStrategy, BenchmarkCode, RebalancingPeriod } from "@/types/api";
 
 const periods: ReadonlyArray<{ id: BacktestPeriod; label: string }> = [
@@ -50,6 +55,7 @@ export function BacktestSetup() {
   const [selectedRebalancing, setSelectedRebalancing] = useState<RebalancingPeriod>("NONE");
   const [dividendReinvested, setDividendReinvested] = useState(true);
   const [weights, setWeights] = useState<Record<string, number>>({});
+  const [excludedSymbols, setExcludedSymbols] = useState<Set<string>>(() => new Set());
 
   const parsedAmount = Number(amountInput);
   const amountError = amountInput.trim() === "" || !Number.isFinite(parsedAmount) || parsedAmount <= 0
@@ -66,35 +72,86 @@ export function BacktestSetup() {
   }, [portfolioItems]);
 
   const activeWeights = Object.keys(weights).length > 0 ? weights : initializedWeights;
-  const itemWeights = portfolioItems.map((item) => activeWeights[item.symbol] ?? 0);
+  const activeItems = portfolioItems.filter((item) => !excludedSymbols.has(item.symbol));
+  const zeroWeightItems = activeItems.filter((item) => {
+    const value = activeWeights[item.symbol] ?? 0;
+    return !Number.isFinite(value) || value <= 0;
+  });
+  const positiveActiveItems = activeItems.filter((item) => {
+    const value = activeWeights[item.symbol] ?? 0;
+    return Number.isFinite(value) && value > 0;
+  });
+  const itemWeights = activeItems.map((item) => activeWeights[item.symbol] ?? 0);
   const rawTotalWeight = itemWeights.reduce((sum, value) => sum + value, 0);
   const isTotalWeightValid =
     Number.isFinite(rawTotalWeight) && Math.abs(rawTotalWeight - 100) <= WEIGHT_SUM_TOLERANCE;
-  const hasNonPositiveWeight = itemWeights.some((value) => !Number.isFinite(value) || value <= 0);
+  const hasNonPositiveWeight = zeroWeightItems.length > 0;
   const displayTotalWeight = isTotalWeightValid ? 100 : Number(rawTotalWeight.toFixed(2));
-  const isWeightsValid = portfolioItems.length > 0 && isTotalWeightValid && !hasNonPositiveWeight;
+  const isWeightsValid = activeItems.length > 0 && isTotalWeightValid && !hasNonPositiveWeight;
   const canStart = isWeightsValid && amountError === null;
 
   const weightError =
     portfolioItems.length === 0
       ? "포트폴리오에 종목이 있어야 백테스트를 시작할 수 있습니다."
-      : hasNonPositiveWeight && !isTotalWeightValid
-        ? "모든 종목의 비중을 0%보다 크게 설정하고, 비중 합계를 정확히 100%에 맞춰주세요."
-        : hasNonPositiveWeight
-          ? "모든 종목의 비중은 0%보다 커야 합니다. 0% 종목의 비중을 조정해주세요."
-          : !isTotalWeightValid
-            ? "비중 합계를 정확히 100%에 맞춰야 백테스트를 시작할 수 있습니다."
-            : null;
+      : activeItems.length === 0
+        ? "시뮬레이션할 종목을 1개 이상 포함해주세요."
+        : hasNonPositiveWeight && !isTotalWeightValid
+          ? "모든 종목의 비중을 0%보다 크게 설정하고, 비중 합계를 정확히 100%에 맞춰주세요."
+          : hasNonPositiveWeight
+            ? "모든 종목의 비중은 0%보다 커야 합니다. 0% 종목의 비중을 조정해주세요."
+            : !isTotalWeightValid
+              ? "비중 합계를 정확히 100%에 맞춰야 백테스트를 시작할 수 있습니다."
+              : null;
 
   const handleWeightChange = (symbol: string, value: number) => {
-    // 5% 단위로 올림/내림 처리 (value가 이미 step=5로 오지만 보장 차원)
-    const roundedValue = Math.round(value / 5) * 5;
+    const roundedValue = Math.round(value);
     setWeights((prev) => ({ ...(Object.keys(prev).length > 0 ? prev : initializedWeights), [symbol]: roundedValue }));
+  };
+
+  const handleEqualDistribute = () => {
+    if (activeItems.length === 0) return;
+    const distributed = distributeWeightsEqually(activeItems.map((item) => item.symbol));
+    setWeights((prev) => ({
+      ...(Object.keys(prev).length > 0 ? prev : initializedWeights),
+      ...distributed,
+    }));
+  };
+
+  const handleExcludeZeroWeights = () => {
+    if (zeroWeightItems.length === 0 || positiveActiveItems.length === 0) return;
+    const nextExcluded = new Set(excludedSymbols);
+    for (const item of zeroWeightItems) {
+      nextExcluded.add(item.symbol);
+    }
+    setExcludedSymbols(nextExcluded);
+
+    const normalized = normalizeRemainingWeights(
+      positiveActiveItems.map((item) => ({
+        symbol: item.symbol,
+        weight: activeWeights[item.symbol] ?? 0,
+      })),
+    );
+    setWeights((prev) => ({
+      ...(Object.keys(prev).length > 0 ? prev : initializedWeights),
+      ...normalized,
+    }));
+  };
+
+  const handleToggleExclude = (symbol: string) => {
+    setExcludedSymbols((prev) => {
+      const next = new Set(prev);
+      if (next.has(symbol)) {
+        next.delete(symbol);
+      } else {
+        next.add(symbol);
+      }
+      return next;
+    });
   };
 
   // 차트 데이터 구성
   const chartData = useMemo(() => {
-    return portfolioItems.map((item, idx) => {
+    return activeItems.map((item, idx) => {
       const displayName = item.name || item.symbol;
       return {
         name: displayName,
@@ -102,7 +159,7 @@ export function BacktestSetup() {
         color: COLORS[idx % COLORS.length]
       };
     }).filter(d => d.value > 0);
-  }, [portfolioItems, activeWeights]);
+  }, [activeItems, activeWeights]);
 
   if (!portfolioId) return <Navigate to="/portfolio" replace />;
 
@@ -120,8 +177,9 @@ export function BacktestSetup() {
   const handleStartBacktest = () => {
     if (!canStart) return;
 
-    const normalizedWeights = Object.fromEntries(
-      portfolioItems.map((item) => [item.symbol, activeWeights[item.symbol] ?? 0]),
+    const normalizedWeights = buildBacktestWeightsPayload(
+      activeItems.map((item) => item.symbol),
+      activeWeights,
     );
 
     const routeState: BacktestRouteState = {
@@ -272,38 +330,139 @@ export function BacktestSetup() {
               </div>
             </div>
 
+            {zeroWeightItems.length > 0 && (
+              <div
+                role="alert"
+                className="mb-5 rounded-2xl border border-destructive/40 bg-destructive/5 px-4 py-4 text-left"
+              >
+                <p className="text-sm font-medium leading-6 text-destructive">
+                  비중이 0%인 종목({zeroWeightItems.map((item) => item.name || item.symbol).join(", ")})이 있어
+                  시뮬레이션을 시작할 수 없습니다. 비중을 배분하거나 이번 시뮬레이션에서 제외해 주세요.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleEqualDistribute}
+                    className="min-h-11 rounded-xl border-border bg-background px-4 font-semibold text-foreground"
+                  >
+                    균등 배분
+                  </Button>
+                  {positiveActiveItems.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleExcludeZeroWeights}
+                      className="min-h-11 rounded-xl border-border bg-background px-4 font-semibold text-foreground"
+                    >
+                      0% 종목 제외
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {zeroWeightItems.length === 0 && !isTotalWeightValid && activeItems.length > 0 && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-secondary/40 px-4 py-3">
+                <span className="text-xs font-medium text-muted-foreground">
+                  비중 합계를 100%로 맞춰주세요.
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleEqualDistribute}
+                  className="min-h-11 rounded-xl border-border bg-background px-4 font-semibold text-foreground"
+                >
+                  균등 배분
+                </Button>
+              </div>
+            )}
+
             {portfolioItems.length === 0 ? (
               <div className="py-6 text-center text-sm text-muted-foreground">포트폴리오에 종목이 없습니다.</div>
             ) : (
               <div className="space-y-4">
                 {portfolioItems.map((item, idx) => {
+                  const isExcluded = excludedSymbols.has(item.symbol);
                   const w = activeWeights[item.symbol] ?? 0;
+                  const isZero = !isExcluded && w <= 0;
                   const color = COLORS[idx % COLORS.length];
                   const displayName = item.name || item.symbol;
                   const hasName = !!item.name;
 
                   return (
-                    <div key={item.symbol} className="rounded-2xl border border-border bg-background px-4 py-4">
-                      <div className="mb-3 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="h-3 w-3 rounded-full" style={{ backgroundColor: color }} />
-                          <div>
+                    <div
+                      key={item.symbol}
+                      className={`rounded-2xl border px-4 py-4 transition-colors ${
+                        isExcluded
+                          ? "border-dashed border-border bg-muted/30 opacity-75"
+                          : isZero
+                            ? "border-destructive/60 bg-destructive/5"
+                            : "border-border bg-background"
+                      }`}
+                    >
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <div className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+                          <div className="min-w-0">
                             <p className="text-sm font-bold text-foreground">{displayName}</p>
                             {hasName && <p className="text-xs font-medium uppercase text-muted-foreground">{item.symbol}</p>}
                           </div>
+                          {isZero && (
+                            <Badge variant="outline" className="border-destructive/40 bg-background/80 text-destructive">
+                              비중 0% · 조정 필요
+                            </Badge>
+                          )}
+                          {isExcluded && (
+                            <Badge variant="outline" className="border-border bg-background/80 text-muted-foreground">
+                              시뮬레이션 제외됨
+                            </Badge>
+                          )}
                         </div>
-                        <span className={`w-12 text-right text-sm font-bold tabular-nums ${w > 0 ? "text-primary" : "text-destructive"}`}>{w}%</span>
+                        <div className="flex items-center gap-2">
+                          {isExcluded ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => handleToggleExclude(item.symbol)}
+                              aria-label={`${displayName} 시뮬레이션에 다시 포함`}
+                              className="min-h-11 rounded-xl px-3 text-xs font-semibold"
+                            >
+                              다시 포함
+                            </Button>
+                          ) : (
+                            <>
+                              {activeItems.length >= 2 && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  onClick={() => handleToggleExclude(item.symbol)}
+                                  aria-label={`${displayName} 시뮬레이션에서 제외`}
+                                  className="min-h-11 rounded-xl px-3 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                                >
+                                  시뮬레이션 제외
+                                </Button>
+                              )}
+                              <span className={`w-12 text-right text-sm font-bold tabular-nums ${w > 0 ? "text-primary" : "text-destructive"}`}>
+                                {w}%
+                              </span>
+                            </>
+                          )}
+                        </div>
                       </div>
-                      <Slider
-                        thumbAriaLabel={`${displayName} 비중`}
-                        aria-label={`${displayName} 비중`}
-                        value={[w]}
-                        onValueChange={([v]) => handleWeightChange(item.symbol, v)}
-                        min={0}
-                        max={100}
-                        step={5}
-                        className="w-full"
-                      />
+                      {!isExcluded && (
+                        <Slider
+                          thumbAriaLabel={`${displayName} 비중`}
+                          aria-label={`${displayName} 비중`}
+                          aria-valuetext={`${w}%`}
+                          value={[w]}
+                          onValueChange={([v]) => handleWeightChange(item.symbol, v)}
+                          min={0}
+                          max={100}
+                          step={1}
+                          className="w-full"
+                        />
+                      )}
                     </div>
                   );
                 })}
