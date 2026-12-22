@@ -29,7 +29,7 @@ Stockwellness는 요동치는 장중의 소음에서 벗어나, **하루의 장�
 
 ### 1. 사전 요구사항
 *   **Node.js:** v20.x 이상 권장
-*   **Package Manager:** `npm` (또는 `yarn`, `pnpm`)
+*   **Package Manager:** `npm`
 
 ### 2. 환경 변수 설정
 프로젝트 루트에 `.env` 파일을 생성하고 다음 변수를 설정합니다.
