@@ -25,7 +25,7 @@ export default defineConfig({
   ],
   // 테스트 실행 전 로컬 서버 자동 시작 (선택 사항)
   // webServer: {
-  //   command: 'yarn dev',
+  //   command: 'npm run dev',
   //   url: 'http://localhost:5173',
   //   reuseExistingServer: !process.env.CI,
   // },

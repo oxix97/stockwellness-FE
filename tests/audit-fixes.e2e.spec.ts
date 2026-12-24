@@ -34,7 +34,10 @@ const responses: Record<string, unknown> = {
   "/portfolios/1": { id: 1, name: "합성 포트폴리오", items: [] },
   "/portfolios/1/analysis/summary": {
     valuation: { valuationStatus: "COMPLETE", currentTotalValue: 100_800, totalReturnRate: 0, mdd: null, sharpeRatio: null },
-    diversification: { sectorRatios: [{ name: "0000", value: 55 }, { name: "전기·전자", value: 45 }] },
+    diversification: {
+      assetRatios: [{ name: "STOCK", value: 100 }],
+      sectorRatios: [{ name: "0000", value: 55 }, { name: "전기·전자", value: 45 }],
+    },
     rebalancing: { totalValue: 100_800, items: [] },
   },
   "/portfolios/1/health": { overallScore: 80, categories: {}, nextSteps: [], mdd: -0.15, sharpeRatio: 1.2 },
@@ -70,7 +73,34 @@ const responses: Record<string, unknown> = {
     diagnosisMessage: "합성 섹터 상세", leadingStocks: [],
   },
   "/sectors/ranking/supply": [],
-  "/stocks/ranking/supply": { effectiveDate: null, requestedDate: null, institutionItems: [], foreignItems: [] },
+  "/stocks/ranking/supply": {
+    effectiveDate: "2026-12-15",
+    requestedDate: "2026-12-15",
+    institutionItems: [
+      {
+        ticker: "005930",
+        stockName: "삼성전자",
+        sectorName: "전기·전자",
+        currentPrice: 71000,
+        fluctuationRate: 1.43,
+        netBuyingQuantity: 156870,
+        netBuyingAmount: 156870000000,
+        transactionAmount: 1200000000000,
+      },
+    ],
+    foreignItems: [
+      {
+        ticker: "000660",
+        stockName: "SK하이닉스",
+        sectorName: "전기·전자",
+        currentPrice: 202000,
+        fluctuationRate: -0.98,
+        netBuyingQuantity: -59400,
+        netBuyingAmount: -59400000000,
+        transactionAmount: 800000000000,
+      },
+    ],
+  },
 };
 
 async function mockAudit(page: Page) {
@@ -152,10 +182,11 @@ for (const [width, height, colorScheme] of [
       }
       await page.getByRole("button", { name: /분산도 분석/ }).click();
       const legend = page.getByRole("dialog");
+      await expect(legend.getByText("STOCK", { exact: true })).toBeVisible();
       await expect(legend.getByText("미분류", { exact: true })).toBeVisible();
       await expect(legend.getByText("전기·전자", { exact: true })).toBeVisible();
       const slices = legend.locator(".recharts-pie-sector path");
-      await expect(slices).toHaveCount(2);
+      await expect(slices).toHaveCount(3);
       expect(await slices.evaluateAll((nodes) => nodes.every((node) => {
         const { width, height } = node.getBoundingClientRect();
         return width > 10 && height > 10;
@@ -220,6 +251,17 @@ for (const [width, height, colorScheme] of [
       await expect(listing.getByText("미분류", { exact: true })).toBeVisible();
       await expect(page.getByText("0000", { exact: true })).toHaveCount(0);
       await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
+      const sectorSection = page.locator("section").filter({
+        has: page.getByRole("heading", { name: "오늘의 주목 섹터", exact: true }),
+      });
+      const supplySection = page.locator("section").filter({
+        has: page.getByRole("heading", { name: /기관·외국인 순매수금액 상위/ }),
+      });
+      const sectorBox = await sectorSection.boundingBox();
+      const supplyBox = await supplySection.boundingBox();
+      expect(sectorBox).not.toBeNull();
+      expect(supplyBox).not.toBeNull();
+      expect(supplyBox!.y - (sectorBox!.y + sectorBox!.height)).toBeLessThanOrEqual(40);
       await page.goto("/search?q=삼성전자");
       await expect(page.getByText("전기·전자", { exact: true })).toBeVisible();
       await expect(page.getByText("거래정지", { exact: true })).toBeVisible();
