@@ -1,12 +1,14 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeWatchlistItems } from "@/test/fixtures";
 import { renderWithQuery } from "@/test/test-utils";
 import { WatchlistItemCard } from "../WatchlistItemCard";
 
+const removeItem = vi.hoisted(() => ({ mutate: vi.fn() }));
 vi.mock("@/hooks/use-watchlist", () => ({
-  useWatchlist: () => ({ removeItem: { mutate: vi.fn() }, updateItemNote: { mutate: vi.fn() } }),
+  useWatchlist: () => ({ removeItem, updateItemNote: { mutate: vi.fn() } }),
 }));
 
 describe("WatchlistItemCard", () => {
@@ -30,5 +32,59 @@ describe("WatchlistItemCard", () => {
     expect(screen.getByText(label)).toBeInTheDocument();
     if (label !== "중립") expect(screen.queryByText("중립")).not.toBeInTheDocument();
     expect(screen.getByText("탭해 확장")).toHaveClass("shrink-0", "whitespace-nowrap");
+  });
+});
+
+describe("WatchlistItemCard 삭제 (#195)", () => {
+  const confirm = vi.spyOn(window, "confirm");
+  const renderCard = (isExpanded: boolean) =>
+    renderWithQuery(
+      <MemoryRouter>
+        <WatchlistItemCard stock={makeWatchlistItems().items[0]} groupId={1} isLast isExpanded={isExpanded} onToggleExpand={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+  beforeEach(() => {
+    removeItem.mutate.mockClear();
+    confirm.mockReset();
+  });
+
+  it("스와이프 삭제는 확인을 취소하면 삭제하지 않고 승인하면 한 번 삭제한다", async () => {
+    const user = userEvent.setup();
+    renderCard(false);
+    const swipeDelete = screen.getByText("삭제");
+
+    confirm.mockReturnValue(false);
+    await user.click(swipeDelete);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith("삼성전자 종목을 관심 그룹에서 삭제하시겠습니까?");
+    expect(removeItem.mutate).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    await user.click(swipeDelete);
+    expect(removeItem.mutate).toHaveBeenCalledExactlyOnceWith({ groupId: 1, ticker: "005930" }, expect.anything());
+  });
+
+  it("스와이프 삭제 버튼은 Tab 순서와 접근성 트리에 없다", async () => {
+    const user = userEvent.setup();
+    renderCard(false);
+
+    expect(screen.queryByRole("button", { name: "삭제" })).not.toBeInTheDocument();
+    await user.tab();
+    expect(screen.getByRole("button", { name: /탭해 확장/ })).toHaveFocus();
+    await user.tab();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("펼친 카드의 삭제는 키보드로 닿고 확인을 한 번만 띄운다", async () => {
+    const user = userEvent.setup();
+    confirm.mockReturnValue(true);
+    renderCard(true);
+
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "삭제" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(removeItem.mutate).toHaveBeenCalledOnce();
   });
 });

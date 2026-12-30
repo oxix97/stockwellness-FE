@@ -83,7 +83,9 @@ export function WatchlistItemCard({
     setSaveTimer(t);
   };
 
+  /** 메모까지 지워져 되돌릴 수 없으므로 어느 삭제 버튼이든 먼저 확인한다. */
   const handleDelete = () => {
+    if (!window.confirm(`${stock.name} 종목을 관심 그룹에서 삭제하시겠습니까?`)) return;
     removeItem.mutate(
       { groupId, ticker: stock.ticker },
       {
@@ -104,18 +106,19 @@ export function WatchlistItemCard({
 
   return (
     <div className={`relative overflow-hidden ${!isLast ? "border-b border-border" : ""}`}>
-      {/* 삭제 버튼 (스와이프 시 노출) */}
+      {/* 삭제 버튼 (스와이프 시 노출). 키보드·스크린 리더는 펼친 카드의 삭제 버튼을 쓴다. */}
       <motion.div
+        aria-hidden="true"
         style={{ opacity: deleteOpacity }}
         className="absolute right-0 top-0 bottom-0 w-20 bg-red-500 flex items-center justify-center"
       >
-        <button onClick={handleDelete} className="flex flex-col items-center gap-1">
+        <button tabIndex={-1} onClick={handleDelete} className="flex flex-col items-center gap-1">
           <X className="w-5 h-5 text-white" />
           <span className="text-white text-[10px] font-semibold">삭제</span>
         </button>
       </motion.div>
 
-      {/* 카드 본체 */}
+      {/* 카드 본체 — relative가 없으면 밀지 않아도 투명한 삭제 버튼이 카드 위에서 탭을 받는다. */}
       <motion.div
         style={{ x: dragX }}
         drag="x"
@@ -123,7 +126,7 @@ export function WatchlistItemCard({
         dragElastic={0.1}
         onDragEnd={handleDragEnd}
         layout
-        className="bg-card"
+        className="relative bg-card"
       >
         {/* 기본 행 — 높이 72px 고정 */}
         <button onClick={onToggleExpand} className="block w-full min-w-0 px-4 py-4 text-left">
@@ -193,13 +196,8 @@ export function WatchlistItemCard({
               <div className="px-4 pb-4">
                 <div className="flex items-center justify-between mb-1.5">
                   <p className="text-xs text-muted-foreground font-medium">📝 나의 메모</p>
-                  <button 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (window.confirm(`${stock.name} 종목을 관심 그룹에서 삭제하시겠습니까?`)) {
-                        handleDelete();
-                      }
-                    }}
+                  <button
+                    onClick={handleDelete}
                     className="text-xs text-destructive flex items-center gap-1 hover:underline"
                   >
                     <X className="w-3 h-3" /> 삭제
